@@ -1,0 +1,53 @@
+DIM (v1.0)
+Package / Application ID: com.dim.android
+Effective Version: 1.0 (Terms Version 3)
+Copyright (c) 2026 MRM-24 (https://github.com/MRM-24/DIM)
+
+DIM is a unified open-source Android productivity, voice, and
+digital-wellbeing privacy suite licensed under the GNU General Public License
+version 3.0 (GNU GPL v3.0):
+- Dictate: Bring-Your-Own-Key (BYOK) AI voice dictation (Google Gemini Live /
+  Interactions, Groq Whisper, OpenAI) with optional multi-speaker diarization,
+  Voice Keyboard (InputMethodService), Floating Mic Bubble
+  (AccessibilityService + optional overlay), Context & Tone formatting, Voice
+  Triggers (local snippets & custom AI directives), and encrypted history.
+- Record (Studio): On-device .m4a Room Recorder (RoomRecorderService), BYOK
+  multi-speaker diarization & summary, time-synced lyrics/subtitle player
+  (-10s/+10s scrub, speaker aliases, playback speed), and .txt/.srt/.md
+  transcript export.
+- Guard (Net Firewall + Mindful App Friction & Digital Wellbeing Streaks):
+  Local, no-root per-app Wi-Fi and Mobile Data VpnService blocklist firewall
+  (Quick Settings Tile + boot auto-start) paired with selective on-device
+  Mindful App-Launch Friction and local Weekly/Monthly Resist Streak metrics
+  (zero PACKAGE_USAGE_STATS permission and zero telemetry).
+- Library & Settings: Up to 1,000 custom vocabulary terms, Voice Triggers,
+  encrypted BYOK credentials, and obsidian-gold Glassmorphism UI.
+
+See the LICENSE file in this repository for the complete legal text of the
+GNU General Public License v3.0.
+
+Mandatory Attribution & Copyleft Notice:
+1. Copyright & Attribution: Any verbatim copy, fork, modified version,
+   repackaged APK, or derivative work of DIM (in source or binary form) MUST
+   retain this copyright notice intact, credit MRM-24 as the creator, and
+   preserve the repository link:
+   https://github.com/MRM-24/DIM
+2. Modification Marking: In accordance with GNU GPL v3.0 Section 5, anyone
+   modifying this software must carry prominent notices stating that the files
+   were changed and the relevant date of modification, and must not
+   misrepresent modified builds as official releases by MRM-24.
+3. Copyleft & Corresponding Source: Any redistributed binary or modified work
+   MUST remain licensed as a whole under GNU GPL v3.0, with full Corresponding
+   Source made available under the terms of GNU GPL v3.0.
+4. No Warranty / Limitation of Liability: In accordance with GNU GPL v3.0
+   Sections 15, 16, and 17, this program is distributed "AS IS" without any
+   warranty of any kind, express or implied, and without liability for damages
+   to the maximum extent permitted by applicable law.
+
+Additional Legal Documents:
+- Usage Terms, BYOK Responsibilities, Room Recording Consent, Net Firewall,
+  App Friction & Digital Wellbeing Disclaimers, and Anti-Cheat Warnings:
+  see TERMS.md
+- Zero-Telemetry, Keystore Encryption, Local VpnService Packet Sink,
+  Package-Only App Friction, Local Wellbeing Streaks, and Permission
+  Disclosures: see PRIVACY.md

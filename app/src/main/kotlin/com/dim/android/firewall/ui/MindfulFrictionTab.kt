@@ -1,0 +1,1523 @@
+package com.dim.android.firewall.ui
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.dim.android.data.AppFrictionStats
+import com.dim.android.data.DictationSettings
+import com.dim.android.data.FrictionResetCycle
+import com.dim.android.data.FrictionWellbeingState
+import com.dim.android.firewall.model.InstalledApp
+import com.dim.android.ui.theme.CoralErrorDark
+import com.dim.android.ui.theme.EmeraldReadyDark
+import com.dim.android.ui.theme.GlassCard
+import com.dim.android.ui.theme.GlassDialogSurface
+import com.dim.android.ui.theme.GlassOnSurface
+import com.dim.android.ui.theme.GlassOnSurfaceVariant
+import com.dim.android.ui.theme.GlassRowContainer
+import com.dim.android.ui.theme.GlassSurfaceHigh
+import com.dim.android.ui.theme.GlassSurfaceHighest
+import com.dim.android.ui.theme.GoldenEggAmber
+import com.dim.android.ui.theme.GoldenEggBright
+import com.dim.android.ui.theme.StatusPill
+import com.dim.android.ui.theme.dimColors
+
+private enum class FrictionAppFilter(val label: String) {
+    ALL("All Apps"),
+    SELECTED("Selected Only"),
+    USER("User Apps")
+}
+
+private val WAIT_DELAY_OPTIONS = listOf(3, 5, 10, 15)
+private val COOLDOWN_MINUTE_OPTIONS = listOf(2, 5, 15, 30)
+private const val ACTION_DIGITAL_WELLBEING_SETTINGS = "com.android.settings.action.DIGITAL_WELLBEING_SETTINGS"
+private const val PACKAGE_GOOGLE_WELLBEING = "com.google.android.apps.wellbeing"
+
+@Composable
+fun MindfulFrictionTab(
+    uiState: FirewallUiState,
+    settings: DictationSettings,
+    wellbeingState: FrictionWellbeingState,
+    accessibilityReady: Boolean,
+    frictionBlockedCount: Int,
+    frictionProceededCount: Int,
+    isRefreshingPrompts: Boolean,
+    contentPadding: PaddingValues,
+    onToggleFrictionEnabled: (Boolean) -> Unit,
+    onToggleFrictionApp: (String) -> Unit,
+    onSelectCommonDistractingApps: (Set<String>) -> Unit,
+    onClearFrictionApps: () -> Unit,
+    onSetFrictionWaitSeconds: (Int) -> Unit,
+    onSetFrictionCooldownMinutes: (Int) -> Unit,
+    onAddFrictionPrompt: (String) -> Unit,
+    onRemoveFrictionPrompt: (String) -> Unit,
+    onResetFrictionPrompts: () -> Unit,
+    onRefreshFrictionPromptsAi: () -> Unit,
+    onSetFrictionResetCycle: (FrictionResetCycle) -> Unit,
+    onResetFrictionWellbeingStats: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
+    onShowMessage: (String) -> Unit,
+) {
+    val listState = rememberLazyListState()
+    val bodySmallStyle = MaterialTheme.typography.bodySmall
+    val packageTextStyle = remember(bodySmallStyle) {
+        bodySmallStyle.copy(fontFamily = FontFamily.Monospace)
+    }
+
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var appFilter by rememberSaveable { mutableStateOf(FrictionAppFilter.ALL) }
+    var showResetWellbeingDialog by remember { mutableStateOf(false) }
+
+    val filteredApps = remember(
+        uiState.allApps,
+        settings.frictionTargetApps,
+        searchQuery,
+        appFilter
+    ) {
+        val normalized = searchQuery.trim().lowercase()
+        uiState.allApps.filter { app ->
+            val filterPass = when (appFilter) {
+                FrictionAppFilter.ALL -> true
+                FrictionAppFilter.SELECTED -> app.packageName in settings.frictionTargetApps
+                FrictionAppFilter.USER -> !app.isSystemApp
+            }
+            if (!filterPass) return@filter false
+            if (normalized.isEmpty()) return@filter true
+            app.searchLabelLower.contains(normalized) || app.searchPackageLower.contains(normalized)
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(key = "friction_hero", contentType = "friction_hero") {
+            FrictionHeroCard(
+                settings = settings,
+                frictionBlockedCount = frictionBlockedCount,
+                frictionProceededCount = frictionProceededCount,
+                onToggleFrictionEnabled = onToggleFrictionEnabled
+            )
+        }
+
+        item(key = "friction_wellbeing_streak", contentType = "friction_wellbeing_streak") {
+            DigitalWellbeingStreakCard(
+                wellbeingState = wellbeingState,
+                onSetResetCycle = onSetFrictionResetCycle,
+                onRequestReset = { showResetWellbeingDialog = true },
+                onShowMessage = onShowMessage
+            )
+        }
+
+        if (!accessibilityReady) {
+            item(key = "friction_a11y_banner", contentType = "friction_a11y_banner") {
+                FrictionAccessibilityCard(
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings
+                )
+            }
+        }
+
+        item(key = "friction_timing", contentType = "friction_timing") {
+            FrictionTimingCard(
+                waitSeconds = settings.frictionWaitSeconds,
+                cooldownMinutes = settings.frictionCooldownMinutes,
+                onSetWaitSeconds = onSetFrictionWaitSeconds,
+                onSetCooldownMinutes = onSetFrictionCooldownMinutes
+            )
+        }
+
+        item(key = "friction_prompts", contentType = "friction_prompts") {
+            FrictionPromptDeckCard(
+                prompts = settings.frictionPrompts,
+                isRefreshingPrompts = isRefreshingPrompts,
+                onAddPrompt = { prompt ->
+                    onAddFrictionPrompt(prompt)
+                    onShowMessage("Custom reflection prompt added")
+                },
+                onRemovePrompt = onRemoveFrictionPrompt,
+                onResetPrompts = {
+                    onResetFrictionPrompts()
+                    onShowMessage("Default sarcastic deck restored")
+                },
+                onRefreshPromptsAi = onRefreshFrictionPromptsAi
+            )
+        }
+
+        item(key = "friction_app_controls", contentType = "friction_app_controls") {
+            FrictionAppControlsSection(
+                searchQuery = searchQuery,
+                selectedFilter = appFilter,
+                visibleCount = filteredApps.size,
+                selectedCount = settings.frictionTargetApps.size,
+                hasInstalledApps = uiState.allApps.isNotEmpty(),
+                onSearchQueryChanged = { searchQuery = it },
+                onFilterSelected = { appFilter = it },
+                onSelectSocialVideo = {
+                    val installedPackages = uiState.allApps.mapTo(HashSet(uiState.allApps.size)) { it.packageName }
+                    onSelectCommonDistractingApps(installedPackages)
+                    onShowMessage("Applied social & video app preset")
+                },
+                onClearAll = {
+                    onClearFrictionApps()
+                    onShowMessage("Cleared all guarded apps")
+                }
+            )
+        }
+
+        if (uiState.isLoading && uiState.allApps.isEmpty()) {
+            item(key = "friction_loading", contentType = "friction_loading") {
+                GlassCard {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                color = GoldenEggAmber,
+                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Text(
+                                text = "Scanning installed apps...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = GlassOnSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        } else if (filteredApps.isEmpty()) {
+            item(key = "friction_empty", contentType = "friction_empty") {
+                GlassCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "No matching apps",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = GlassOnSurface
+                        )
+                        Text(
+                            text = if (appFilter == FrictionAppFilter.SELECTED && settings.frictionTargetApps.isEmpty()) {
+                                "Toggle apps below or tap Select Social/Video to add mindful launch friction."
+                            } else {
+                                "Adjust your search query or filter selection."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = GlassOnSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+        } else {
+            items(
+                items = filteredApps,
+                key = { it.packageName },
+                contentType = { "friction_app_row" }
+            ) { app ->
+                val isSelected = app.packageName in settings.frictionTargetApps
+                FrictionAppRow(
+                    app = app,
+                    selected = isSelected,
+                    packageTextStyle = packageTextStyle,
+                    onToggle = { onToggleFrictionApp(app.packageName) }
+                )
+            }
+        }
+    }
+
+    if (showResetWellbeingDialog) {
+        ResetWellbeingStatsGlassDialog(
+            cycleLabel = wellbeingState.resetCycle.label.lowercase(),
+            onDismiss = { showResetWellbeingDialog = false },
+            onConfirmReset = {
+                showResetWellbeingDialog = false
+                onResetFrictionWellbeingStats()
+                onShowMessage("Digital Wellbeing streak stats reset")
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FrictionHeroCard(
+    settings: DictationSettings,
+    frictionBlockedCount: Int,
+    frictionProceededCount: Int,
+    onToggleFrictionEnabled: (Boolean) -> Unit
+) {
+    val dim = MaterialTheme.dimColors
+    val enabled = settings.frictionEnabled
+    val highlightColor = if (enabled) dim.readyGreen else dim.accentGold
+
+    GlassCard(
+        highlighted = enabled,
+        highlightColor = highlightColor
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (enabled) dim.readyContainer else dim.warningContainer)
+                    .border(
+                        width = 1.dp,
+                        color = if (enabled) dim.readyBorder else dim.warningBorder,
+                        shape = RoundedCornerShape(14.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.HourglassTop,
+                    contentDescription = null,
+                    tint = if (enabled) EmeraldReadyDark else GoldenEggBright,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "App Launch Friction",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = GlassOnSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (enabled) {
+                        "Guarding ${settings.frictionTargetApps.size} apps · Offline local"
+                    } else {
+                        "Paused · ${settings.frictionTargetApps.size} apps selected"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (enabled) EmeraldReadyDark else GlassOnSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Switch(
+                checked = enabled,
+                onCheckedChange = onToggleFrictionEnabled,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color(0xFF042218),
+                    checkedTrackColor = EmeraldReadyDark,
+                    checkedBorderColor = EmeraldReadyDark,
+                    uncheckedThumbColor = GlassOnSurfaceVariant,
+                    uncheckedTrackColor = GlassSurfaceHighest,
+                    uncheckedBorderColor = Color.White.copy(alpha = 0.20f)
+                ),
+                modifier = Modifier.semantics {
+                    contentDescription = "Master mindful friction switch"
+                }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        HorizontalDivider(color = Color.White.copy(alpha = 0.09f))
+        Spacer(modifier = Modifier.height(12.dp))
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            StatusPill(
+                text = "$frictionBlockedCount paused",
+                accentColor = if (enabled) EmeraldReadyDark else GlassOnSurfaceVariant,
+                containerColor = if (enabled) dim.readyContainer else GlassSurfaceHighest.copy(alpha = 0.72f),
+                borderColor = if (enabled) dim.readyBorder else dim.cardBorderSubtle,
+                showDot = enabled
+            )
+            StatusPill(
+                text = "$frictionProceededCount proceeded",
+                accentColor = GoldenEggBright,
+                containerColor = dim.warningContainer,
+                borderColor = dim.warningBorder
+            )
+            StatusPill(
+                text = "${settings.frictionWaitSeconds}s wait · ${settings.frictionCooldownMinutes}m pass",
+                accentColor = GlassOnSurfaceVariant,
+                containerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                borderColor = dim.cardBorderSubtle
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(EmeraldReadyDark.copy(alpha = 0.10f))
+                .border(1.dp, EmeraldReadyDark.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.VerifiedUser,
+                contentDescription = null,
+                tint = EmeraldReadyDark,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = "100% on-device: checks foreground package only; zero background network calls",
+                style = MaterialTheme.typography.labelSmall,
+                color = GlassOnSurfaceVariant
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DigitalWellbeingStreakCard(
+    wellbeingState: FrictionWellbeingState,
+    onSetResetCycle: (FrictionResetCycle) -> Unit,
+    onRequestReset: () -> Unit,
+    onShowMessage: (String) -> Unit
+) {
+    val dim = MaterialTheme.dimColors
+    val context = LocalContext.current
+    val phoneWellbeingIntent = remember(context) { resolveDigitalWellbeingIntent(context) }
+    val hasStreak = wellbeingState.currentStreak > 0
+    val highlightColor = if (hasStreak) dim.readyGreen else dim.accentGold
+    val cycleUnit = if (wellbeingState.resetCycle == FrictionResetCycle.WEEKLY) "week" else "month"
+    val resetScheduleText = if (wellbeingState.resetCycle == FrictionResetCycle.WEEKLY) {
+        "Resets automatically every Monday"
+    } else {
+        "Resets automatically on the 1st of each month"
+    }
+
+    val sortedAppStats = remember(wellbeingState.appStats) {
+        wellbeingState.appStats.values.sortedWith(
+            compareByDescending<AppFrictionStats> { it.attempts }
+                .thenByDescending { it.resisted }
+                .thenBy { it.appLabel.lowercase() }
+        )
+    }
+    var showAllAppStats by rememberSaveable { mutableStateOf(false) }
+    val displayedAppStats = if (showAllAppStats || sortedAppStats.size <= 5) {
+        sortedAppStats
+    } else {
+        sortedAppStats.take(5)
+    }
+
+    val progressFraction = if (wellbeingState.totalAttempts <= 0) {
+        0f
+    } else {
+        (wellbeingState.totalResisted.toFloat() / wellbeingState.totalAttempts.toFloat()).coerceIn(0f, 1f)
+    }
+    val encouragingCopy = when {
+        wellbeingState.totalAttempts == 0 ->
+            "Turn on Friction below and select apps to start your resist streak!"
+        wellbeingState.totalResisted == 0 ->
+            "Every pause builds awareness — tap Stay Focused next time to kick off your streak!"
+        wellbeingState.focusRatePercent >= 75 ->
+            "Strong discipline! You walked away ${wellbeingState.totalResisted} times."
+        wellbeingState.focusRatePercent >= 40 ->
+            "Solid momentum — you chose focus ${wellbeingState.totalResisted} times so far."
+        else ->
+            "Good start — you resisted ${wellbeingState.totalResisted} times. Every pause counts!"
+    }
+
+    GlassCard(
+        cornerRadius = 22.dp,
+        highlighted = hasStreak,
+        highlightColor = highlightColor
+    ) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Digital Wellbeing & Streaks",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = GlassOnSurface,
+                modifier = Modifier.align(Alignment.CenterVertically)
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(GlassSurfaceHigh.copy(alpha = 0.8f))
+                        .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(50))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    FrictionResetCycle.entries.forEach { cycle ->
+                        val selected = wellbeingState.resetCycle == cycle
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (selected) GoldenEggAmber.copy(alpha = 0.24f) else Color.Transparent
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (selected) GoldenEggBright.copy(alpha = 0.55f) else Color.Transparent,
+                                    shape = RoundedCornerShape(50)
+                                )
+                                .clickable(role = Role.Tab) { onSetResetCycle(cycle) }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = cycle.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) GoldenEggBright else GlassOnSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(GlassSurfaceHighest.copy(alpha = 0.65f))
+                        .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(50))
+                        .clickable(role = Role.Button, onClick = onRequestReset)
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.RestartAlt,
+                        contentDescription = null,
+                        tint = GlassOnSurfaceVariant,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = "Reset",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = GlassOnSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(
+                    if (hasStreak) dim.readyContainer else dim.warningContainer
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (hasStreak) dim.readyBorder else dim.warningBorder,
+                    shape = RoundedCornerShape(16.dp)
+                )
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "🔥 ${wellbeingState.currentStreak} Resist Streak",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (hasStreak) EmeraldReadyDark else GoldenEggBright,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                StatusPill(
+                    text = "Best: ${wellbeingState.bestStreak}",
+                    accentColor = GoldenEggBright,
+                    containerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                    borderColor = dim.warningBorder
+                )
+                StatusPill(
+                    text = "Focus Rate: ${wellbeingState.focusRatePercent}%",
+                    accentColor = if (wellbeingState.focusRatePercent >= 50) EmeraldReadyDark else GoldenEggBright,
+                    containerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                    borderColor = if (wellbeingState.focusRatePercent >= 50) dim.readyBorder else dim.warningBorder
+                )
+                StatusPill(
+                    text = "~${formatMinutesSaved(wellbeingState.estimatedMinutesSaved)} reclaimed",
+                    accentColor = GlassOnSurface,
+                    containerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                    borderColor = dim.cardBorderSubtle
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        LinearProgressIndicator(
+            progress = { progressFraction },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(50)),
+            color = if (wellbeingState.focusRatePercent >= 50) EmeraldReadyDark else GoldenEggAmber,
+            trackColor = GlassSurfaceHighest,
+            strokeCap = StrokeCap.Round,
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "Resisted ${wellbeingState.totalResisted} of ${wellbeingState.totalAttempts} tracked app opens this $cycleUnit",
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = GlassOnSurface
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = encouragingCopy,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (wellbeingState.totalResisted > 0) EmeraldReadyDark else GlassOnSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = resetScheduleText,
+            style = MaterialTheme.typography.labelSmall,
+            color = GlassOnSurfaceVariant
+        )
+
+        if (sortedAppStats.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Per-App Breakdown",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = GlassOnSurface
+                )
+                if (sortedAppStats.size > 5) {
+                    Text(
+                        text = if (showAllAppStats) "Show top 5" else "Show all (${sortedAppStats.size})",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = GoldenEggBright,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { showAllAppStats = !showAllAppStats }
+                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                displayedAppStats.forEach { stat ->
+                    WellbeingAppStatRow(stat = stat)
+                }
+            }
+        }
+
+        if (phoneWellbeingIntent != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(GlassSurfaceHighest.copy(alpha = 0.65f))
+                        .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(50))
+                        .clickable(role = Role.Button) {
+                            runCatching { context.startActivity(phoneWellbeingIntent) }
+                                .onFailure { onShowMessage("Phone Digital Wellbeing is unavailable on this device") }
+                        }
+                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = "Open Phone Wellbeing",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = GoldenEggBright,
+                        maxLines = 1
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = null,
+                        tint = GoldenEggBright,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WellbeingAppStatRow(stat: AppFrictionStats) {
+    val dim = MaterialTheme.dimColors
+    val rateFraction = (stat.resistRatePercent / 100f).coerceIn(0f, 1f)
+    val highResist = stat.resistRatePercent >= 50
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(GlassSurfaceHighest.copy(alpha = 0.45f))
+            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        AppIconImage(
+            packageName = stat.packageName,
+            contentDescription = stat.appLabel,
+            size = 34.dp
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stat.appLabel,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = GlassOnSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "Tried ${stat.attempts} · Resisted ${stat.resisted} · ${stat.currentStreak} streak",
+                style = MaterialTheme.typography.labelSmall,
+                color = GlassOnSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(5.dp))
+            LinearProgressIndicator(
+                progress = { rateFraction },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = if (highResist) EmeraldReadyDark else GoldenEggAmber,
+                trackColor = GlassSurfaceHighest,
+                strokeCap = StrokeCap.Round,
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        StatusPill(
+            text = "${stat.resistRatePercent}%",
+            accentColor = if (highResist) EmeraldReadyDark else GoldenEggBright,
+            containerColor = if (highResist) dim.readyContainer else dim.warningContainer,
+            borderColor = if (highResist) dim.readyBorder else dim.warningBorder
+        )
+    }
+}
+
+@Composable
+private fun ResetWellbeingStatsGlassDialog(
+    cycleLabel: String,
+    onDismiss: () -> Unit,
+    onConfirmReset: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        GlassDialogSurface {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(GoldenEggAmber.copy(alpha = 0.18f))
+                            .border(1.dp, GoldenEggBright.copy(alpha = 0.45f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.RestartAlt,
+                            contentDescription = null,
+                            tint = GoldenEggBright,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Text(
+                        text = "Reset wellbeing streak?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = GlassOnSurface
+                    )
+                }
+
+                Text(
+                    text = "This clears your current $cycleLabel resist streak, focus rate, and per-app attempt counts on this device.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = GlassOnSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(
+                            text = "Cancel",
+                            color = GlassOnSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = onConfirmReset,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CoralErrorDark,
+                            contentColor = Color(0xFF2E040B)
+                        )
+                    ) {
+                        Text("Reset", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatMinutesSaved(minutes: Int): String {
+    if (minutes <= 0) return "0m"
+    if (minutes < 60) return "${minutes}m"
+    val hours = minutes / 60
+    val rem = minutes % 60
+    return if (rem == 0) "${hours}h" else "${hours}h ${rem}m"
+}
+
+private fun resolveDigitalWellbeingIntent(context: Context): Intent? {
+    val pm = context.packageManager
+    val settingsIntent = Intent(ACTION_DIGITAL_WELLBEING_SETTINGS)
+    if (canResolveWellbeingActivity(pm, settingsIntent)) {
+        return settingsIntent
+    }
+    return pm.getLaunchIntentForPackage(PACKAGE_GOOGLE_WELLBEING)
+}
+
+private fun canResolveWellbeingActivity(pm: PackageManager, intent: Intent): Boolean {
+    val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.resolveActivity(
+            intent,
+            PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+        )
+    } else {
+        @Suppress("DEPRECATION")
+        pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+    }
+    return resolved != null
+}
+
+@Composable
+private fun FrictionAccessibilityCard(
+    onOpenAccessibilitySettings: () -> Unit
+) {
+    GlassCard(
+        cornerRadius = 20.dp,
+        highlighted = true,
+        highlightColor = GoldenEggAmber
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AccessibilityNew,
+                contentDescription = null,
+                tint = GoldenEggBright,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = "Accessibility Service Required",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = GlassOnSurface
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Enable DIM Accessibility so Mindful Friction can detect when you open one of your selected distracting apps.",
+            style = MaterialTheme.typography.bodySmall,
+            color = GlassOnSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = onOpenAccessibilitySettings,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = GoldenEggAmber,
+                contentColor = Color(0xFF1D1300)
+            )
+        ) {
+            Text(
+                text = "Enable Accessibility",
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FrictionTimingCard(
+    waitSeconds: Int,
+    cooldownMinutes: Int,
+    onSetWaitSeconds: (Int) -> Unit,
+    onSetCooldownMinutes: (Int) -> Unit
+) {
+    GlassCard(cornerRadius = 20.dp) {
+        Text(
+            text = "Wait Delay",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = GlassOnSurface
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            WAIT_DELAY_OPTIONS.forEach { sec ->
+                GoldSelectPill(
+                    text = "${sec}s",
+                    selected = waitSeconds == sec,
+                    onClick = { onSetWaitSeconds(sec) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = "Pass Duration",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = GlassOnSurface
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            COOLDOWN_MINUTE_OPTIONS.forEach { min ->
+                GoldSelectPill(
+                    text = "${min}m",
+                    selected = cooldownMinutes == min,
+                    onClick = { onSetCooldownMinutes(min) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FrictionPromptDeckCard(
+    prompts: List<String>,
+    isRefreshingPrompts: Boolean,
+    onAddPrompt: (String) -> Unit,
+    onRemovePrompt: (String) -> Unit,
+    onResetPrompts: () -> Unit,
+    onRefreshPromptsAi: () -> Unit
+) {
+    val dim = MaterialTheme.dimColors
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var draftPrompt by rememberSaveable { mutableStateOf("") }
+
+    GlassCard(cornerRadius = 20.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Sarcastic Prompt Deck",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = GlassOnSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${prompts.size} active local prompts",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GlassOnSurfaceVariant
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(GlassSurfaceHighest.copy(alpha = 0.72f))
+                    .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(50))
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = if (expanded) "Hide" else "Preview",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = GoldenEggBright,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = GoldenEggBright,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        if (expanded) {
+            Spacer(modifier = Modifier.height(10.dp))
+            if (prompts.isEmpty()) {
+                Text(
+                    text = "No custom prompts left — built-in fallback reminder will be used.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GlassOnSurfaceVariant
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    prompts.forEachIndexed { idx, prompt ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(GlassSurfaceHighest.copy(alpha = 0.55f))
+                                .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                                .padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${idx + 1}. $prompt",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = GlassOnSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { onRemovePrompt(prompt) },
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Remove prompt",
+                                    tint = GlassOnSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedTextField(
+            value = draftPrompt,
+            onValueChange = { draftPrompt = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = GlassOnSurface),
+            placeholder = {
+                Text(
+                    text = "Add your own biting reminder...",
+                    color = GlassOnSurfaceVariant
+                )
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                unfocusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.50f),
+                focusedBorderColor = GoldenEggAmber,
+                unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
+                cursorColor = GoldenEggBright,
+                focusedTextColor = GlassOnSurface,
+                unfocusedTextColor = GlassOnSurface
+            )
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+        Button(
+            onClick = {
+                val trimmed = draftPrompt.trim()
+                if (trimmed.isNotEmpty()) {
+                    onAddPrompt(trimmed)
+                    draftPrompt = ""
+                }
+            },
+            enabled = draftPrompt.trim().isNotEmpty(),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = GlassSurfaceHighest,
+                contentColor = GoldenEggBright
+            ),
+            border = BorderStroke(1.dp, GoldenEggAmber.copy(alpha = 0.45f))
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Add Custom Prompt", fontWeight = FontWeight.SemiBold)
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onResetPrompts,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, dim.cardBorderSubtle),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = GlassOnSurface),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Text("Reset", maxLines = 1)
+            }
+            Button(
+                onClick = onRefreshPromptsAi,
+                enabled = !isRefreshingPrompts,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GoldenEggAmber,
+                    contentColor = Color(0xFF1D1300)
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                if (isRefreshingPrompts) {
+                    CircularProgressIndicator(
+                        color = Color(0xFF1D1300),
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Refreshing...",
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Refresh Sarcastic Deck (BYOK)",
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FrictionAppControlsSection(
+    searchQuery: String,
+    selectedFilter: FrictionAppFilter,
+    visibleCount: Int,
+    selectedCount: Int,
+    hasInstalledApps: Boolean,
+    onSearchQueryChanged: (String) -> Unit,
+    onFilterSelected: (FrictionAppFilter) -> Unit,
+    onSelectSocialVideo: () -> Unit,
+    onClearAll: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChanged,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(18.dp),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = GlassOnSurface),
+            placeholder = {
+                Text(
+                    text = "Search apps to guard",
+                    color = GlassOnSurfaceVariant
+                )
+            },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = GlassOnSurfaceVariant
+                )
+            },
+            trailingIcon = {
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { onSearchQueryChanged("") }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Clear search",
+                            tint = GlassOnSurfaceVariant
+                        )
+                    }
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                unfocusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.50f),
+                focusedBorderColor = GoldenEggAmber,
+                unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
+                cursorColor = GoldenEggBright,
+                focusedTextColor = GlassOnSurface,
+                unfocusedTextColor = GlassOnSurface
+            )
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FrictionAppFilter.entries.forEach { filter ->
+                GoldSelectPill(
+                    text = filter.label,
+                    selected = selectedFilter == filter,
+                    onClick = { onFilterSelected(filter) }
+                )
+            }
+        }
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = onSelectSocialVideo,
+                enabled = hasInstalledApps,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, GoldenEggAmber.copy(alpha = 0.45f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldenEggBright),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Select Social/Video",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+
+            OutlinedButton(
+                onClick = onClearAll,
+                enabled = selectedCount > 0,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(
+                    1.dp,
+                    if (selectedCount > 0) CoralErrorDark.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.12f)
+                ),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = if (selectedCount > 0) CoralErrorDark else GlassOnSurfaceVariant
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteSweep,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Clear All",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "$visibleCount apps",
+                style = MaterialTheme.typography.labelMedium,
+                color = GlassOnSurfaceVariant
+            )
+            Text(
+                text = "$selectedCount selected",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selectedCount > 0) GoldenEggBright else GlassOnSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun FrictionAppRow(
+    app: InstalledApp,
+    selected: Boolean,
+    packageTextStyle: TextStyle,
+    onToggle: () -> Unit
+) {
+    GlassRowContainer(
+        selected = selected,
+        cornerRadius = 18.dp,
+        onClick = onToggle
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppIconImage(
+                packageName = app.packageName,
+                contentDescription = app.label,
+                size = 42.dp
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = app.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = GlassOnSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (app.isSystemApp) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "· System",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GoldenEggBright.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = app.packageName,
+                    style = packageTextStyle,
+                    color = GlassOnSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Switch(
+                checked = selected,
+                onCheckedChange = { onToggle() },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color(0xFF1D1300),
+                    checkedTrackColor = GoldenEggAmber,
+                    checkedBorderColor = GoldenEggBright,
+                    uncheckedThumbColor = GlassOnSurfaceVariant,
+                    uncheckedTrackColor = GlassSurfaceHighest,
+                    uncheckedBorderColor = Color.White.copy(alpha = 0.20f)
+                ),
+                modifier = Modifier.semantics {
+                    contentDescription = if (selected) {
+                        "Friction enabled for ${app.label}"
+                    } else {
+                        "Friction disabled for ${app.label}"
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun GoldSelectPill(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(50)
+    val bgColor = if (selected) {
+        GoldenEggAmber.copy(alpha = 0.22f)
+    } else {
+        GlassSurfaceHighest.copy(alpha = 0.55f)
+    }
+    val borderColor = if (selected) {
+        GoldenEggBright.copy(alpha = 0.65f)
+    } else {
+        Color.White.copy(alpha = 0.14f)
+    }
+    val contentColor = if (selected) GoldenEggBright else GlassOnSurfaceVariant
+
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(bgColor)
+            .border(width = 1.dp, color = borderColor, shape = shape)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        if (selected) {
+            Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = GoldenEggBright,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = contentColor,
+            maxLines = 1
+        )
+    }
+}

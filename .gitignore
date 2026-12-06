@@ -1,0 +1,16 @@
+.gradle/
+/.kotlin/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.apk
+/releases/
+/build/
+/app/build/
+.idea/
+*.iml
+.DS_Store
+/captures/
+.externalNativeBuild/
+.cxx/

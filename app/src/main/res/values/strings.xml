@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DIM</string>
+    <string name="qs_tile_label">DIM Guard</string>
+    <string name="ime_name">DIM Voice Keyboard</string>
+    <string name="ime_subtype_label">DIM Live Voice</string>
+    <string name="accessibility_service_description">Detects when an editable (non-password) text field is focused so the DIM floating mic can insert dictated text, and optionally checks the foreground app package name locally for user-selected Mindful App-Launch Friction. Screen text, keystrokes, and contents are never read, logged, or uploaded.</string>
+    <string name="notification_channel_name">Net Guard Firewall</string>
+    <string name="notification_channel_desc">Persistent status notification keeping the local Net Guard firewall active in the background.</string>
+    <string name="notification_title_active">DIM Net Guard Active</string>
+    <string name="notification_action_stop">Pause</string>
+    <string name="qs_tile_active_subtitle">Active</string>
+    <string name="qs_tile_inactive_subtitle">Off</string>
+    <string name="recorder_notification_channel_name">Room Recorder</string>
+    <string name="recorder_notification_title">DIM Room Recorder</string>
+    <string name="recorder_notification_action_stop">Stop</string>
+</resources>
