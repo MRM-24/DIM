@@ -30,6 +30,8 @@ data class FirewallPreferences(
     val firewallEnabled: Boolean = false,
     val blockedWifi: Set<String> = emptySet(),
     val blockedMobile: Set<String> = emptySet(),
+    val wifiUnlockAt: Map<String, Long> = emptyMap(),
+    val mobileUnlockAt: Map<String, Long> = emptyMap(),
     val showSystemApps: Boolean = false,
     val autoStartOnBoot: Boolean = true,
     val backgroundCardDismissed: Boolean = false

@@ -29,6 +29,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AccessibilityNew
@@ -42,6 +44,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -76,10 +79,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.dim.android.data.AppFrictionStats
 import com.dim.android.data.DictationSettings
 import com.dim.android.data.FrictionResetCycle
@@ -107,6 +112,7 @@ private enum class FrictionAppFilter(val label: String) {
 
 private val WAIT_DELAY_OPTIONS = listOf(3, 5, 10, 15)
 private val COOLDOWN_MINUTE_OPTIONS = listOf(2, 5, 15, 30)
+private val DAILY_LIMIT_PRESET_MINUTES = listOf(0, 15, 30, 45, 60, 90, 120)
 private const val ACTION_DIGITAL_WELLBEING_SETTINGS = "com.android.settings.action.DIGITAL_WELLBEING_SETTINGS"
 private const val PACKAGE_GOOGLE_WELLBEING = "com.google.android.apps.wellbeing"
 
@@ -116,6 +122,8 @@ fun MindfulFrictionTab(
     settings: DictationSettings,
     wellbeingState: FrictionWellbeingState,
     accessibilityReady: Boolean,
+    usageAccessGranted: Boolean,
+    dailyAppUsageMs: Map<String, Long>,
     frictionBlockedCount: Int,
     frictionProceededCount: Int,
     isRefreshingPrompts: Boolean,
@@ -132,7 +140,10 @@ fun MindfulFrictionTab(
     onRefreshFrictionPromptsAi: () -> Unit,
     onSetFrictionResetCycle: (FrictionResetCycle) -> Unit,
     onResetFrictionWellbeingStats: () -> Unit,
+    onSetFrictionAppDailyLimit: (String, Int) -> Unit,
+    onSetBulkFrictionDailyLimit: (Set<String>, Int) -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
+    onOpenUsageAccessSettings: () -> Unit,
     onShowMessage: (String) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -144,6 +155,8 @@ fun MindfulFrictionTab(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var appFilter by rememberSaveable { mutableStateOf(FrictionAppFilter.ALL) }
     var showResetWellbeingDialog by remember { mutableStateOf(false) }
+    var editingLimitApp by remember { mutableStateOf<InstalledApp?>(null) }
+    var showBulkLimitDialog by remember { mutableStateOf(false) }
 
     val filteredApps = remember(
         uiState.allApps,
@@ -173,6 +186,7 @@ fun MindfulFrictionTab(
         item(key = "friction_hero", contentType = "friction_hero") {
             FrictionHeroCard(
                 settings = settings,
+                usageAccessGranted = usageAccessGranted,
                 frictionBlockedCount = frictionBlockedCount,
                 frictionProceededCount = frictionProceededCount,
                 onToggleFrictionEnabled = onToggleFrictionEnabled
@@ -182,6 +196,8 @@ fun MindfulFrictionTab(
         item(key = "friction_wellbeing_streak", contentType = "friction_wellbeing_streak") {
             DigitalWellbeingStreakCard(
                 wellbeingState = wellbeingState,
+                dailyAppUsageMs = dailyAppUsageMs,
+                dailyLimitsMinutes = settings.frictionAppDailyLimitsMinutes,
                 onSetResetCycle = onSetFrictionResetCycle,
                 onRequestReset = { showResetWellbeingDialog = true },
                 onShowMessage = onShowMessage
@@ -192,6 +208,14 @@ fun MindfulFrictionTab(
             item(key = "friction_a11y_banner", contentType = "friction_a11y_banner") {
                 FrictionAccessibilityCard(
                     onOpenAccessibilitySettings = onOpenAccessibilitySettings
+                )
+            }
+        }
+
+        if (!usageAccessGranted) {
+            item(key = "friction_usage_access_banner", contentType = "friction_usage_access_banner") {
+                UsageAccessTimingCard(
+                    onOpenUsageAccessSettings = onOpenUsageAccessSettings
                 )
             }
         }
@@ -236,6 +260,7 @@ fun MindfulFrictionTab(
                     onSelectCommonDistractingApps(installedPackages)
                     onShowMessage("Applied social & video app preset")
                 },
+                onOpenBulkLimitDialog = { showBulkLimitDialog = true },
                 onClearAll = {
                     onClearFrictionApps()
                     onShowMessage("Cleared all guarded apps")
@@ -305,11 +330,16 @@ fun MindfulFrictionTab(
                 contentType = { "friction_app_row" }
             ) { app ->
                 val isSelected = app.packageName in settings.frictionTargetApps
+                val limitMin = settings.frictionAppDailyLimitsMinutes[app.packageName] ?: 0
+                val usedMs = dailyAppUsageMs[app.packageName] ?: 0L
                 FrictionAppRow(
                     app = app,
                     selected = isSelected,
+                    limitMinutes = limitMin,
+                    usedMs = usedMs,
                     packageTextStyle = packageTextStyle,
-                    onToggle = { onToggleFrictionApp(app.packageName) }
+                    onToggle = { onToggleFrictionApp(app.packageName) },
+                    onOpenLimitPicker = { editingLimitApp = app }
                 )
             }
         }
@@ -326,12 +356,56 @@ fun MindfulFrictionTab(
             }
         )
     }
+
+    val currentLimitApp = editingLimitApp
+    if (currentLimitApp != null) {
+        val currentLimit = settings.frictionAppDailyLimitsMinutes[currentLimitApp.packageName] ?: 0
+        DailyLimitPickerDialog(
+            title = "Daily limit for ${currentLimitApp.label}",
+            subtitle = "Choose how long this app stays unrestricted each day before mindful friction triggers.",
+            initialLimitMinutes = currentLimit,
+            onDismiss = { editingLimitApp = null },
+            onApply = { minutes ->
+                editingLimitApp = null
+                onSetFrictionAppDailyLimit(currentLimitApp.packageName, minutes)
+                onShowMessage(
+                    if (minutes <= 0) {
+                        "${currentLimitApp.label}: Always ask on launch"
+                    } else {
+                        "${currentLimitApp.label}: ${formatLimitLabel(minutes)}/day limit set"
+                    }
+                )
+            }
+        )
+    }
+
+    if (showBulkLimitDialog) {
+        val targetApps = settings.frictionTargetApps
+        DailyLimitPickerDialog(
+            title = "Set daily limit (${targetApps.size} apps)",
+            subtitle = "Apply a daily allowance across all selected guarded apps in one tap.",
+            initialLimitMinutes = 30,
+            onDismiss = { showBulkLimitDialog = false },
+            onApply = { minutes ->
+                showBulkLimitDialog = false
+                onSetBulkFrictionDailyLimit(targetApps, minutes)
+                onShowMessage(
+                    if (minutes <= 0) {
+                        "Set ${targetApps.size} apps to always ask on launch"
+                    } else {
+                        "Set ${formatLimitLabel(minutes)}/day limit for ${targetApps.size} apps"
+                    }
+                )
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FrictionHeroCard(
     settings: DictationSettings,
+    usageAccessGranted: Boolean,
     frictionBlockedCount: Int,
     frictionProceededCount: Int,
     onToggleFrictionEnabled: (Boolean) -> Unit
@@ -440,6 +514,15 @@ private fun FrictionHeroCard(
                 containerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
                 borderColor = dim.cardBorderSubtle
             )
+            if (usageAccessGranted) {
+                StatusPill(
+                    text = "Exact System Usage Active",
+                    accentColor = EmeraldReadyDark,
+                    containerColor = dim.readyContainer,
+                    borderColor = dim.readyBorder,
+                    icon = Icons.Rounded.VerifiedUser
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -472,6 +555,8 @@ private fun FrictionHeroCard(
 @Composable
 private fun DigitalWellbeingStreakCard(
     wellbeingState: FrictionWellbeingState,
+    dailyAppUsageMs: Map<String, Long>,
+    dailyLimitsMinutes: Map<String, Int>,
     onSetResetCycle: (FrictionResetCycle) -> Unit,
     onRequestReset: () -> Unit,
     onShowMessage: (String) -> Unit
@@ -725,7 +810,11 @@ private fun DigitalWellbeingStreakCard(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 displayedAppStats.forEach { stat ->
-                    WellbeingAppStatRow(stat = stat)
+                    WellbeingAppStatRow(
+                        stat = stat,
+                        usedMs = dailyAppUsageMs[stat.packageName] ?: 0L,
+                        limitMinutes = dailyLimitsMinutes[stat.packageName] ?: 0
+                    )
                 }
             }
         }
@@ -769,7 +858,11 @@ private fun DigitalWellbeingStreakCard(
 }
 
 @Composable
-private fun WellbeingAppStatRow(stat: AppFrictionStats) {
+private fun WellbeingAppStatRow(
+    stat: AppFrictionStats,
+    usedMs: Long,
+    limitMinutes: Int
+) {
     val dim = MaterialTheme.dimColors
     val rateFraction = (stat.resistRatePercent / 100f).coerceIn(0f, 1f)
     val highResist = stat.resistRatePercent >= 50
@@ -806,6 +899,25 @@ private fun WellbeingAppStatRow(stat: AppFrictionStats) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (usedMs > 0L || limitMinutes > 0) {
+                Spacer(modifier = Modifier.height(2.dp))
+                val todayText = if (limitMinutes > 0) {
+                    "Today: ${formatDurationShort(usedMs)} / ${formatLimitLabel(limitMinutes)}"
+                } else {
+                    "Today: ${formatDurationShort(usedMs)}"
+                }
+                Text(
+                    text = todayText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (limitMinutes > 0 && usedMs >= limitMinutes * 60_000L) {
+                        CoralErrorDark
+                    } else {
+                        GoldenEggBright.copy(alpha = 0.9f)
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Spacer(modifier = Modifier.height(5.dp))
             LinearProgressIndicator(
                 progress = { rateFraction },
@@ -829,16 +941,256 @@ private fun WellbeingAppStatRow(stat: AppFrictionStats) {
 }
 
 @Composable
+private fun UsageAccessTimingCard(
+    onOpenUsageAccessSettings: () -> Unit
+) {
+    GlassCard(cornerRadius = 20.dp) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Timer,
+                contentDescription = null,
+                tint = GoldenEggBright,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = "Daily App Timing Mode",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = GlassOnSurface
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = "Using local timer while screen is on. Grant Usage Access for exact system-wide daily app time (optional).",
+            style = MaterialTheme.typography.bodySmall,
+            color = GlassOnSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = onOpenUsageAccessSettings,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, GoldenEggAmber.copy(alpha = 0.50f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldenEggBright)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Timer,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "Usage Access",
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DailyLimitPickerDialog(
+    title: String,
+    subtitle: String,
+    initialLimitMinutes: Int,
+    onDismiss: () -> Unit,
+    onApply: (Int) -> Unit
+) {
+    val dim = MaterialTheme.dimColors
+    val isPresetInitial = initialLimitMinutes in DAILY_LIMIT_PRESET_MINUTES
+    var selectedPreset by remember { mutableStateOf(if (isPresetInitial) initialLimitMinutes else null) }
+    var customInput by remember {
+        mutableStateOf(if (!isPresetInitial && initialLimitMinutes > 0) initialLimitMinutes.toString() else "")
+    }
+
+    val parsedCustom = customInput.toIntOrNull()
+    val customValid = customInput.isEmpty() || (parsedCustom != null && parsedCustom in 1..720)
+    val resolvedMinutes = selectedPreset ?: parsedCustom?.takeIf { it in 1..720 }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        GlassDialogSurface(
+            modifier = Modifier.fillMaxWidth(0.92f)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(GoldenEggAmber.copy(alpha = 0.18f))
+                            .border(1.dp, GoldenEggBright.copy(alpha = 0.45f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Timer,
+                            contentDescription = null,
+                            tint = GoldenEggBright,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = GlassOnSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GlassOnSurfaceVariant
+                )
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DAILY_LIMIT_PRESET_MINUTES.forEach { preset ->
+                        val pillLabel = if (preset == 0) "Always 0m" else formatLimitLabel(preset)
+                        GoldSelectPill(
+                            text = pillLabel,
+                            selected = selectedPreset == preset,
+                            onClick = {
+                                selectedPreset = preset
+                                customInput = ""
+                            }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = customInput,
+                    onValueChange = { raw ->
+                        val digits = raw.filter { it.isDigit() }.take(3)
+                        customInput = digits
+                        if (digits.isNotEmpty()) {
+                            selectedPreset = null
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = GlassOnSurface),
+                    placeholder = {
+                        Text(
+                            text = "Custom minutes (1–720)",
+                            color = GlassOnSurfaceVariant
+                        )
+                    },
+                    isError = !customValid,
+                    supportingText = if (!customValid) {
+                        {
+                            Text(
+                                text = "Enter 1 to 720 minutes, or choose Always 0m",
+                                color = CoralErrorDark
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                        unfocusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.50f),
+                        focusedBorderColor = GoldenEggAmber,
+                        unfocusedBorderColor = dim.cardBorderSubtle,
+                        cursorColor = GoldenEggBright,
+                        focusedTextColor = GlassOnSurface,
+                        unfocusedTextColor = GlassOnSurface
+                    )
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss) {
+                        Text(
+                            text = "Cancel",
+                            color = GlassOnSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            resolvedMinutes?.let { onApply(it.coerceIn(0, 720)) }
+                        },
+                        enabled = resolvedMinutes != null,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = GoldenEggAmber,
+                            contentColor = Color(0xFF1D1300)
+                        )
+                    ) {
+                        Text("Apply", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatLimitLabel(limitMinutes: Int): String {
+    if (limitMinutes <= 0) return "0m"
+    if (limitMinutes < 60) return "${limitMinutes}m"
+    val hours = limitMinutes / 60
+    val rem = limitMinutes % 60
+    return when {
+        rem == 0 -> "${hours}h"
+        rem == 30 -> "$hours.5h"
+        else -> "${hours}h ${rem}m"
+    }
+}
+
+private fun formatDurationShort(durationMs: Long): String {
+    if (durationMs <= 0L) return "0m"
+    val totalSeconds = durationMs / 1000L
+    if (totalSeconds < 60L) return "${totalSeconds}s"
+    val totalMinutes = totalSeconds / 60L
+    if (totalMinutes < 60L) return "${totalMinutes}m"
+    val hours = totalMinutes / 60L
+    val remMinutes = totalMinutes % 60L
+    return if (remMinutes == 0L) "${hours}h" else "${hours}h ${remMinutes}m"
+}
+
+@Composable
 private fun ResetWellbeingStatsGlassDialog(
     cycleLabel: String,
     onDismiss: () -> Unit,
     onConfirmReset: () -> Unit
 ) {
-    Dialog(onDismissRequest = onDismiss) {
-        GlassDialogSurface {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        GlassDialogSurface(
+            modifier = Modifier.fillMaxWidth(0.92f)
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -1260,6 +1612,7 @@ private fun FrictionAppControlsSection(
     onSearchQueryChanged: (String) -> Unit,
     onFilterSelected: (FrictionAppFilter) -> Unit,
     onSelectSocialVideo: () -> Unit,
+    onOpenBulkLimitDialog: () -> Unit,
     onClearAll: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1347,6 +1700,29 @@ private fun FrictionAppControlsSection(
                 )
             }
 
+            if (selectedCount > 0) {
+                OutlinedButton(
+                    onClick = onOpenBulkLimitDialog,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, GoldenEggAmber.copy(alpha = 0.45f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldenEggBright),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Timer,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Set Limit ($selectedCount)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
+
             OutlinedButton(
                 onClick = onClearAll,
                 enabled = selectedCount > 0,
@@ -1400,77 +1776,179 @@ private fun FrictionAppControlsSection(
 private fun FrictionAppRow(
     app: InstalledApp,
     selected: Boolean,
+    limitMinutes: Int,
+    usedMs: Long,
     packageTextStyle: TextStyle,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    onOpenLimitPicker: () -> Unit
 ) {
+    val dim = MaterialTheme.dimColors
+
     GlassRowContainer(
         selected = selected,
         cornerRadius = 18.dp,
         onClick = onToggle
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AppIconImage(
-                packageName = app.packageName,
-                contentDescription = app.label,
-                size = 42.dp
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = app.label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                        color = GlassOnSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (app.isSystemApp) {
-                        Spacer(modifier = Modifier.width(6.dp))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppIconImage(
+                    packageName = app.packageName,
+                    contentDescription = app.label,
+                    size = 42.dp
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "· System",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = GoldenEggBright.copy(alpha = 0.85f)
+                            text = app.label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = GlassOnSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
+                        if (app.isSystemApp) {
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "· System",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = GoldenEggBright.copy(alpha = 0.85f)
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = app.packageName,
+                        style = packageTextStyle,
+                        color = GlassOnSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = app.packageName,
-                    style = packageTextStyle,
-                    color = GlassOnSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Switch(
+                    checked = selected,
+                    onCheckedChange = { onToggle() },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color(0xFF1D1300),
+                        checkedTrackColor = GoldenEggAmber,
+                        checkedBorderColor = GoldenEggBright,
+                        uncheckedThumbColor = GlassOnSurfaceVariant,
+                        uncheckedTrackColor = GlassSurfaceHighest,
+                        uncheckedBorderColor = Color.White.copy(alpha = 0.20f)
+                    ),
+                    modifier = Modifier.semantics {
+                        contentDescription = if (selected) {
+                            "Friction enabled for ${app.label}"
+                        } else {
+                            "Friction disabled for ${app.label}"
+                        }
+                    }
                 )
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            if (selected) {
+                val limitReached = limitMinutes > 0 && usedMs >= limitMinutes * 60_000L
+                val progressFraction = if (limitMinutes > 0) {
+                    (usedMs.toFloat() / (limitMinutes * 60_000f)).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
 
-            Switch(
-                checked = selected,
-                onCheckedChange = { onToggle() },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color(0xFF1D1300),
-                    checkedTrackColor = GoldenEggAmber,
-                    checkedBorderColor = GoldenEggBright,
-                    uncheckedThumbColor = GlassOnSurfaceVariant,
-                    uncheckedTrackColor = GlassSurfaceHighest,
-                    uncheckedBorderColor = Color.White.copy(alpha = 0.20f)
-                ),
-                modifier = Modifier.semantics {
-                    contentDescription = if (selected) {
-                        "Friction enabled for ${app.label}"
-                    } else {
-                        "Friction disabled for ${app.label}"
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = if (limitMinutes > 0) {
+                                "Used today: ${formatDurationShort(usedMs)} / ${formatLimitLabel(limitMinutes)}"
+                            } else {
+                                "Always ask on launch (0m limit)"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (limitReached) CoralErrorDark else GlassOnSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (limitMinutes > 0) {
+                            LinearProgressIndicator(
+                                progress = { progressFraction },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(50)),
+                                color = when {
+                                    progressFraction >= 1f -> CoralErrorDark
+                                    progressFraction >= 0.75f -> GoldenEggAmber
+                                    else -> EmeraldReadyDark
+                                },
+                                trackColor = GlassSurfaceHighest,
+                                strokeCap = StrokeCap.Round,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (limitReached) {
+                                    CoralErrorDark.copy(alpha = 0.16f)
+                                } else if (limitMinutes > 0) {
+                                    dim.warningContainer
+                                } else {
+                                    GlassSurfaceHighest.copy(alpha = 0.72f)
+                                }
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (limitReached) {
+                                    CoralErrorDark.copy(alpha = 0.50f)
+                                } else if (limitMinutes > 0) {
+                                    dim.warningBorder
+                                } else {
+                                    dim.cardBorderSubtle
+                                },
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clickable(role = Role.Button, onClick = onOpenLimitPicker)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Timer,
+                            contentDescription = null,
+                            tint = if (limitReached) CoralErrorDark else GoldenEggBright,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = if (limitMinutes > 0) "${formatLimitLabel(limitMinutes)}/day" else "Set Limit",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (limitReached) CoralErrorDark else GoldenEggBright,
+                            maxLines = 1
+                        )
                     }
                 }
-            )
+            }
         }
     }
 }

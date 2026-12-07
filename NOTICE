@@ -1,6 +1,6 @@
-DIM (v1.0)
+DIM (v2.0)
 Package / Application ID: com.dim.android
-Effective Version: 1.0 (Terms Version 3)
+Effective Version: 2.0 (Terms Version 4)
 Copyright (c) 2026 MRM-24 (https://github.com/MRM-24/DIM)
 
 DIM is a unified open-source Android productivity, voice, and
@@ -15,11 +15,13 @@ version 3.0 (GNU GPL v3.0):
   multi-speaker diarization & summary, time-synced lyrics/subtitle player
   (-10s/+10s scrub, speaker aliases, playback speed), and .txt/.srt/.md
   transcript export.
-- Guard (Net Firewall + Mindful App Friction & Digital Wellbeing Streaks):
-  Local, no-root per-app Wi-Fi and Mobile Data VpnService blocklist firewall
-  (Quick Settings Tile + boot auto-start) paired with selective on-device
-  Mindful App-Launch Friction and local Weekly/Monthly Resist Streak metrics
-  (zero PACKAGE_USAGE_STATS permission and zero telemetry).
+- Guard (Net Firewall + Mindful App Friction, Daily Time Limits & Digital
+  Wellbeing Streaks): Local, no-root per-app Wi-Fi and Mobile Data VpnService
+  blocklist firewall (with Timed Auto-Unlock, Quick Settings Tile, and boot
+  auto-start) paired with selective on-device Mindful App-Launch Friction,
+  per-app or bulk Daily App Time Limits (local Accessibility foreground timer +
+  optional Usage Access PACKAGE_USAGE_STATS parity), and local Weekly/Monthly
+  Resist Streak metrics with zero telemetry.
 - Library & Settings: Up to 1,000 custom vocabulary terms, Voice Triggers,
   encrypted BYOK credentials, and obsidian-gold Glassmorphism UI.
 
@@ -46,8 +48,8 @@ Mandatory Attribution & Copyleft Notice:
 
 Additional Legal Documents:
 - Usage Terms, BYOK Responsibilities, Room Recording Consent, Net Firewall,
-  App Friction & Digital Wellbeing Disclaimers, and Anti-Cheat Warnings:
-  see TERMS.md
+  App Friction, Daily Time Limits & Digital Wellbeing Disclaimers, and
+  Anti-Cheat Warnings: see TERMS.md
 - Zero-Telemetry, Keystore Encryption, Local VpnService Packet Sink,
-  Package-Only App Friction, Local Wellbeing Streaks, and Permission
-  Disclosures: see PRIVACY.md
+  Package-Only App Friction, Dual Daily Time Limit Storage, Local Wellbeing
+  Streaks, and Permission Disclosures: see PRIVACY.md

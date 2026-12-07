@@ -13,6 +13,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dim.android.data.AppFilterMode
 import com.dim.android.data.ContextToneMode
+import com.dim.android.data.DailyAppUsageTracker
 import com.dim.android.data.DictationEntry
 import com.dim.android.data.DictationProvider
 import com.dim.android.data.DictationSettings
@@ -34,10 +35,12 @@ import com.dim.android.service.DictationCoordinator
 import com.dim.android.service.DictationPhase
 import com.dim.android.service.DictationUiState
 import com.dim.android.service.ServiceBridge
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class PermissionSnapshot(
   val micGranted: Boolean = false,
@@ -62,6 +65,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   val frictionBlockedCount: StateFlow<Int> = FrictionCooldownManager.blockedCount
   val frictionProceededCount: StateFlow<Int> = FrictionCooldownManager.proceededCount
   val wellbeingState: StateFlow<FrictionWellbeingState> = FrictionCooldownManager.wellbeingState
+  val dailyAppUsageMs: StateFlow<Map<String, Long>> = DailyAppUsageTracker.dailyUsageMs
+
+  private val _usageAccessGranted = MutableStateFlow(false)
+  val usageAccessGranted: StateFlow<Boolean> = _usageAccessGranted.asStateFlow()
 
   private val _permissions = MutableStateFlow(PermissionSnapshot())
   val permissions: StateFlow<PermissionSnapshot> = _permissions.asStateFlow()
@@ -86,11 +93,13 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
   init {
     FrictionCooldownManager.init(appCtx)
+    DailyAppUsageTracker.init(appCtx)
     refreshPermissions()
   }
 
   fun refreshPermissions() {
     FrictionCooldownManager.init(appCtx)
+    DailyAppUsageTracker.init(appCtx)
     val mic =
       ContextCompat.checkSelfPermission(appCtx, Manifest.permission.RECORD_AUDIO) ==
         PackageManager.PERMISSION_GRANTED
@@ -99,6 +108,8 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
     val batteryUnrestricted = pm?.isIgnoringBatteryOptimizations(appCtx.packageName) == true
     val ime = ServiceBridge.isImeEnabled(appCtx)
+    val usageAccess = DailyAppUsageTracker.hasUsageAccessPermission(appCtx)
+    _usageAccessGranted.value = usageAccess
     _permissions.value =
       PermissionSnapshot(
         micGranted = mic,
@@ -108,6 +119,16 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         imeEnabled = ime,
       )
     ServiceBridge.syncOverlayServiceFromForeground(appCtx)
+    refreshDailyUsageAsync()
+  }
+
+  private fun refreshDailyUsageAsync() {
+    val targetApps = settingsStore.settings.value.frictionTargetApps
+    viewModelScope.launch {
+      withContext(Dispatchers.IO) {
+        DailyAppUsageTracker.getEffectiveDailyUsageMs(appCtx, targetApps)
+      }
+    }
   }
 
   fun saveApiKey(rawKey: String, provider: DictationProvider = DictationProvider.GEMINI) {
@@ -377,6 +398,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
         else st.frictionTargetApps + packageName
       st.copy(frictionTargetApps = next)
     }
+    refreshDailyUsageAsync()
   }
 
   fun selectCommonDistractingApps(installedPackages: Set<String>) {
@@ -389,10 +411,46 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     settingsStore.update { st ->
       st.copy(frictionTargetApps = st.frictionTargetApps + matched)
     }
+    refreshDailyUsageAsync()
   }
 
   fun clearFrictionApps() {
     settingsStore.update { it.copy(frictionTargetApps = emptySet()) }
+    refreshDailyUsageAsync()
+  }
+
+  fun setFrictionAppDailyLimit(packageName: String, minutes: Int) {
+    val cleanPkg = packageName.trim()
+    if (cleanPkg.isEmpty() || cleanPkg == appCtx.packageName) return
+    val clamped = minutes.coerceIn(0, 720)
+    settingsStore.update { st ->
+      val nextLimits = st.frictionAppDailyLimitsMinutes.toMutableMap()
+      if (clamped <= 0) {
+        nextLimits.remove(cleanPkg)
+      } else {
+        nextLimits[cleanPkg] = clamped
+      }
+      st.copy(frictionAppDailyLimitsMinutes = nextLimits)
+    }
+    refreshDailyUsageAsync()
+  }
+
+  fun setBulkFrictionDailyLimit(packages: Set<String>, minutes: Int) {
+    val validPkgs = packages.map { it.trim() }.filter { it.isNotEmpty() && it != appCtx.packageName }
+    if (validPkgs.isEmpty()) return
+    val clamped = minutes.coerceIn(0, 720)
+    settingsStore.update { st ->
+      val nextLimits = st.frictionAppDailyLimitsMinutes.toMutableMap()
+      validPkgs.forEach { pkg ->
+        if (clamped <= 0) {
+          nextLimits.remove(pkg)
+        } else {
+          nextLimits[pkg] = clamped
+        }
+      }
+      st.copy(frictionAppDailyLimitsMinutes = nextLimits)
+    }
+    refreshDailyUsageAsync()
   }
 
   fun setFrictionWaitSeconds(seconds: Int) {

@@ -1,9 +1,11 @@
 package com.dim.android.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Rect
 import android.os.Build
@@ -16,6 +18,9 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import com.dim.android.MainActivity
+import com.dim.android.data.DailyAppUsageTracker
 import com.dim.android.data.DictationSettings
 import com.dim.android.data.FrictionCooldownManager
 import com.dim.android.data.MindfulFrictionDefaults
@@ -31,7 +36,7 @@ import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
 
 internal object MindfulFrictionFilter {
-  private val CRITICAL_SYSTEM_PACKAGES =
+  val CRITICAL_SYSTEM_PACKAGES =
     setOf(
       "com.android.systemui",
       "com.android.settings",
@@ -58,6 +63,26 @@ internal object MindfulFrictionFilter {
     if (pkg in CRITICAL_SYSTEM_PACKAGES || pkg in imePackages) return false
     if (pkg !in settings.frictionTargetApps) return false
     return !FrictionCooldownManager.hasActivePass(pkg, nowMs)
+  }
+
+  fun isNonActivitySelfWindow(
+    pkg: String?,
+    eventClassName: String?,
+    selfPackage: String,
+    mainActivityClassName: String = MainActivity::class.java.name,
+  ): Boolean = pkg == selfPackage && eventClassName != mainActivityClassName
+
+  fun shouldHideActiveOverlayOnWindowChange(
+    activeOverlayPkg: String?,
+    pkg: String?,
+    eventClassName: String?,
+    selfPackage: String,
+    imePackages: Set<String>,
+    mainActivityClassName: String = MainActivity::class.java.name,
+  ): Boolean {
+    if (activeOverlayPkg == null || pkg.isNullOrBlank()) return false
+    if (isNonActivitySelfWindow(pkg, eventClassName, selfPackage, mainActivityClassName)) return false
+    return activeOverlayPkg != pkg && pkg !in imePackages && pkg != "com.android.systemui"
   }
 }
 
@@ -86,6 +111,23 @@ class DictationAccessibilityService : AccessibilityService() {
   private var currentForegroundPkg: String? = null
   private var frictionPromptSeed = 0
   private var cachedLauncherPkg: String? = null
+  private var pendingLimitPkg: String? = null
+  private var screenOffReceiverRegistered = false
+
+  private val limitCheckRunnable = Runnable {
+    onDailyLimitTimerFired()
+  }
+
+  private val screenOffReceiver =
+    object : BroadcastReceiver() {
+      override fun onReceive(context: Context?, intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+          cancelLimitCheck()
+          DailyAppUsageTracker.onAppExitedOrScreenOff(this@DictationAccessibilityService)
+          frictionOverlay?.hide()
+        }
+      }
+    }
 
   private val pendingHideRunnable = Runnable {
     if (!hasExternalImeWindowOpen() && findEditableFocusFromEventOrWindows(null, allowBfs = true) == null) {
@@ -101,8 +143,10 @@ class DictationAccessibilityService : AccessibilityService() {
     super.onServiceConnected()
     ServiceBridge.init(this)
     FrictionCooldownManager.init(this)
+    DailyAppUsageTracker.init(this)
     ServiceBridge.attachAccessibility(this)
     cachedLauncherPkg = resolveDefaultLauncherPackage()
+    registerScreenOffReceiver()
 
     val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
     val coordinator = ServiceBridge.getCoordinator(this)
@@ -130,6 +174,8 @@ class DictationAccessibilityService : AccessibilityService() {
         context = this,
         windowManager = wm,
         onGoHome = { pkg, label ->
+          cancelLimitCheck()
+          DailyAppUsageTracker.onAppExitedOrScreenOff(this)
           if (!pkg.isNullOrBlank()) {
             FrictionCooldownManager.recordBlocked(this, pkg, label ?: pkg)
           }
@@ -139,6 +185,7 @@ class DictationAccessibilityService : AccessibilityService() {
           FrictionCooldownManager.recordProceeded(this, pkg, label ?: pkg)
           val cooldownMin = ServiceBridge.getSettingsStore(this).settings.value.frictionCooldownMinutes
           FrictionCooldownManager.allowPackageForMinutes(pkg, cooldownMin)
+          DailyAppUsageTracker.onAppEntered(this, pkg)
           ServiceBridge.recordDiag("friction_pass=${cooldownMin}m")
         },
       )
@@ -162,6 +209,10 @@ class DictationAccessibilityService : AccessibilityService() {
           val activeFrictionPkg = frictionOverlay?.activePackage
           if (!st.frictionEnabled || (activeFrictionPkg != null && activeFrictionPkg !in st.frictionTargetApps)) {
             frictionOverlay?.hide()
+          }
+          if (!st.frictionEnabled || (pendingLimitPkg != null && pendingLimitPkg !in st.frictionTargetApps)) {
+            cancelLimitCheck()
+            DailyAppUsageTracker.onAppExitedOrScreenOff(this@DictationAccessibilityService)
           }
           overlayUi?.applyAppearance(st.floatingMicSizeDp, st.floatingMicOpacity)
           refreshOverlayVisibility()
@@ -199,11 +250,10 @@ class DictationAccessibilityService : AccessibilityService() {
     }
 
     val pkg = event.packageName?.toString()
-    if (pkg == packageName) return
-
     if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-      evaluateFrictionLaunch(pkg)
+      evaluateFrictionLaunch(pkg, event.className?.toString())
     }
+    if (pkg == packageName) return
 
     if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
       val now = SystemClock.uptimeMillis()
@@ -228,17 +278,73 @@ class DictationAccessibilityService : AccessibilityService() {
     )
   }
 
-  private fun evaluateFrictionLaunch(pkg: String?) {
-    if (pkg.isNullOrBlank() || pkg == packageName) return
+  private fun evaluateFrictionLaunch(pkg: String?, eventClassName: String?) {
+    if (pkg.isNullOrBlank()) return
     val settings = ServiceBridge.getSettingsStore(this).settings.value
     val imePackages = getImeWindowPackages()
     val launcherPkg = cachedLauncherPkg ?: resolveDefaultLauncherPackage().also { cachedLauncherPkg = it }
 
+    if (MindfulFrictionFilter.isNonActivitySelfWindow(pkg, eventClassName, packageName)) {
+      return
+    }
+
     val activeOverlayPkg = frictionOverlay?.activePackage
-    if (activeOverlayPkg != null && activeOverlayPkg != pkg && pkg !in imePackages && pkg != "com.android.systemui") {
+    if (
+      MindfulFrictionFilter.shouldHideActiveOverlayOnWindowChange(
+        activeOverlayPkg = activeOverlayPkg,
+        pkg = pkg,
+        eventClassName = eventClassName,
+        selfPackage = packageName,
+        imePackages = imePackages,
+      )
+    ) {
       frictionOverlay?.hide()
     }
 
+    if (pkg in imePackages || pkg == "com.android.systemui" || pkg in MindfulFrictionFilter.CRITICAL_SYSTEM_PACKAGES) {
+      return
+    }
+
+    if (!settings.frictionEnabled || pkg == packageName || pkg == launcherPkg || pkg !in settings.frictionTargetApps) {
+      cancelLimitCheck()
+      DailyAppUsageTracker.onAppExitedOrScreenOff(this)
+      return
+    }
+
+    if (frictionOverlay?.activePackage == pkg) return
+
+    FrictionCooldownManager.init(this)
+    DailyAppUsageTracker.init(this)
+    val nowMs = System.currentTimeMillis()
+    DailyAppUsageTracker.onAppEntered(this, pkg, nowMs)
+
+    if (FrictionCooldownManager.hasActivePass(pkg, nowMs)) {
+      cancelLimitCheck()
+      return
+    }
+
+    val limitMinutes = settings.frictionAppDailyLimitsMinutes[pkg] ?: 0
+    val usedMs = DailyAppUsageTracker.getPackageDailyUsageMs(this, pkg, nowMs)
+    if (!DailyAppUsageTracker.shouldTriggerFrictionForUsage(usedMs, limitMinutes)) {
+      val delayMs = (limitMinutes.toLong() * 60_000L - usedMs).coerceAtLeast(1_000L)
+      scheduleLimitCheck(pkg, delayMs)
+      return
+    }
+
+    cancelLimitCheck()
+    showFrictionOverlayForPackage(pkg, settings, usedMs, limitMinutes)
+  }
+
+  private fun onDailyLimitTimerFired() {
+    val pkg = pendingLimitPkg ?: return
+    pendingLimitPkg = null
+    val settings = ServiceBridge.getSettingsStore(this).settings.value
+    val imePackages = getImeWindowPackages()
+    val launcherPkg = cachedLauncherPkg ?: resolveDefaultLauncherPackage().also { cachedLauncherPkg = it }
+    val activeWinPkg = rootInActiveWindow?.packageName?.toString() ?: currentForegroundPkg
+    if (activeWinPkg != null && activeWinPkg != pkg && activeWinPkg !in imePackages && activeWinPkg != "com.android.systemui") {
+      return
+    }
     if (
       !MindfulFrictionFilter.shouldInterceptPackage(
         pkg = pkg,
@@ -250,9 +356,24 @@ class DictationAccessibilityService : AccessibilityService() {
     ) {
       return
     }
+    val nowMs = System.currentTimeMillis()
+    val limitMinutes = settings.frictionAppDailyLimitsMinutes[pkg] ?: 0
+    val usedMs = DailyAppUsageTracker.getPackageDailyUsageMs(this, pkg, nowMs)
+    if (!DailyAppUsageTracker.shouldTriggerFrictionForUsage(usedMs, limitMinutes)) {
+      val remainingMs = (limitMinutes.toLong() * 60_000L - usedMs).coerceAtLeast(1_000L)
+      scheduleLimitCheck(pkg, remainingMs)
+      return
+    }
+    showFrictionOverlayForPackage(pkg, settings, usedMs, limitMinutes)
+  }
 
-    if (frictionOverlay?.activePackage == pkg) return
-
+  private fun showFrictionOverlayForPackage(
+    pkg: String,
+    settings: DictationSettings,
+    usedMs: Long,
+    limitMinutes: Int,
+  ) {
+    DailyAppUsageTracker.onAppExitedOrScreenOff(this)
     val appInfo = runCatching { packageManager.getApplicationInfo(pkg, 0) }.getOrNull()
     val appLabel =
       appInfo?.let { runCatching { packageManager.getApplicationLabel(it).toString() }.getOrNull() }
@@ -262,7 +383,6 @@ class DictationAccessibilityService : AccessibilityService() {
     val appIcon = appInfo?.let { runCatching { packageManager.getApplicationIcon(it) }.getOrNull() }
     val prompt = MindfulFrictionDefaults.pickPrompt(settings.frictionPrompts, frictionPromptSeed++)
 
-    FrictionCooldownManager.init(this)
     ServiceBridge.recordDiag("friction_pause=$pkg")
     frictionOverlay?.show(
       packageName = pkg,
@@ -272,7 +392,31 @@ class DictationAccessibilityService : AccessibilityService() {
       waitSeconds = settings.frictionWaitSeconds,
       cooldownMinutes = settings.frictionCooldownMinutes,
       wellbeing = FrictionCooldownManager.wellbeingState.value,
+      dailyUsedMs = usedMs,
+      dailyLimitMinutes = limitMinutes,
     )
+  }
+
+  private fun scheduleLimitCheck(pkg: String, delayMs: Long) {
+    cancelLimitCheck()
+    pendingLimitPkg = pkg
+    mainHandler.postDelayed(limitCheckRunnable, delayMs)
+  }
+
+  private fun cancelLimitCheck() {
+    pendingLimitPkg = null
+    mainHandler.removeCallbacks(limitCheckRunnable)
+  }
+
+  private fun registerScreenOffReceiver() {
+    if (screenOffReceiverRegistered) return
+    ContextCompat.registerReceiver(
+      this,
+      screenOffReceiver,
+      IntentFilter(Intent.ACTION_SCREEN_OFF),
+      ContextCompat.RECEIVER_NOT_EXPORTED,
+    )
+    screenOffReceiverRegistered = true
   }
 
   private fun resolveDefaultLauncherPackage(): String? {
@@ -647,6 +791,8 @@ class DictationAccessibilityService : AccessibilityService() {
   override fun onInterrupt() {
     cancelPendingHide()
     cancelRechecks()
+    cancelLimitCheck()
+    DailyAppUsageTracker.onAppExitedOrScreenOff(this)
     wasImeOpen = false
     setFocusedState(false, reason = "onInterrupt")
     overlayUi?.hide()
@@ -656,6 +802,12 @@ class DictationAccessibilityService : AccessibilityService() {
   override fun onDestroy() {
     cancelPendingHide()
     cancelRechecks()
+    cancelLimitCheck()
+    DailyAppUsageTracker.onAppExitedOrScreenOff(this)
+    if (screenOffReceiverRegistered) {
+      runCatching { unregisterReceiver(screenOffReceiver) }
+      screenOffReceiverRegistered = false
+    }
     overlayUi?.hide()
     overlayUi = null
     frictionOverlay?.hide()

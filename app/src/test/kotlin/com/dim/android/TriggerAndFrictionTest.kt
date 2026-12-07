@@ -1,13 +1,16 @@
 package com.dim.android
 
 import android.content.SharedPreferences
+import com.dim.android.data.DailyAppUsageTracker
 import com.dim.android.data.DictationSettings
 import com.dim.android.data.FrictionCooldownManager
 import com.dim.android.data.FrictionResetCycle
 import com.dim.android.data.FrictionWellbeingStore
+import com.dim.android.data.LocalDailyUsageStore
 import com.dim.android.data.MindfulFrictionDefaults
 import com.dim.android.data.TriggerActionType
 import com.dim.android.data.TriggerMatchMode
+import com.dim.android.data.UsageIntervalEvent
 import com.dim.android.data.VoiceTrigger
 import com.dim.android.data.VoiceTriggerEngine
 import com.dim.android.gemini.DiarizationClient
@@ -524,6 +527,158 @@ class TriggerAndFrictionTest {
     assertEquals("2027-01", store.state.value.periodKey)
     assertEquals(0, store.state.value.totalAttempts)
     assertTrue(store.state.value.appStats.isEmpty())
+  }
+
+  @Test
+  fun dailyUsageFromEventsClampsBoundariesAndIgnoresDuplicateStops() {
+    val startOfDayMs = 1_700_000_000_000L
+    val nowMs = startOfDayMs + 25L * 60_000L
+    val targets = setOf("com.instagram.android", "com.reddit.frontpage")
+
+    val events =
+      listOf(
+        // Started before midnight, paused 2m after midnight -> should clamp to 2m
+        UsageIntervalEvent("com.instagram.android", eventType = 1, timestampMs = startOfDayMs - 60_000L),
+        UsageIntervalEvent("com.instagram.android", eventType = 2, timestampMs = startOfDayMs + 120_000L),
+        // Trailing ACTIVITY_STOPPED (23) after PAUSED (2) must not double count
+        UsageIntervalEvent("com.instagram.android", eventType = 23, timestampMs = startOfDayMs + 120_500L),
+        // Still open interval from minute 10 to minute 25 -> 15m
+        UsageIntervalEvent("com.instagram.android", eventType = 1, timestampMs = startOfDayMs + 10L * 60_000L),
+        // Unrelated package must be ignored
+        UsageIntervalEvent("com.whatsapp", eventType = 1, timestampMs = startOfDayMs + 60_000L),
+        // Out-of-order events for Reddit: 5m..9m -> 4m
+        UsageIntervalEvent("com.reddit.frontpage", eventType = 23, timestampMs = startOfDayMs + 9L * 60_000L),
+        UsageIntervalEvent("com.reddit.frontpage", eventType = 1, timestampMs = startOfDayMs + 5L * 60_000L),
+      )
+
+    val usage = DailyAppUsageTracker.computeDailyUsageFromEvents(events, targets, startOfDayMs, nowMs)
+    assertEquals(17L * 60_000L, usage["com.instagram.android"])
+    assertEquals(4L * 60_000L, usage["com.reddit.frontpage"])
+    assertFalse(usage.containsKey("com.whatsapp"))
+  }
+
+  @Test
+  fun localDailyUsageStoreAccumulatesPersistsAndResetsAtMidnight() {
+    val prefs = InMemorySharedPreferences()
+    val utc = ZoneId.of("UTC")
+    // 2026-12-06 23:55:00 UTC
+    var nowMs = ZonedDateTime.of(2026, 12, 6, 23, 55, 0, 0, utc).toInstant().toEpochMilli()
+    val store = LocalDailyUsageStore(prefs, clock = { nowMs }, zoneProvider = { utc })
+
+    store.onAppEntered("com.instagram.android", nowMs)
+    nowMs += 3L * 60_000L // 23:58:00 -> 3m accrued
+    store.onAppExitedOrScreenOff(nowMs)
+    assertEquals(3L * 60_000L, store.getPackageDailyUsageMs("com.instagram.android", nowMs))
+
+    // Reload persisted state same day
+    val sameDayReload = LocalDailyUsageStore(prefs, clock = { nowMs }, zoneProvider = { utc })
+    assertEquals(3L * 60_000L, sameDayReload.getPackageDailyUsageMs("com.instagram.android", nowMs))
+
+    // Start new session at 23:59:00 and cross midnight into 00:04:00 (only 4m belongs to new day)
+    nowMs = ZonedDateTime.of(2026, 12, 6, 23, 59, 0, 0, utc).toInstant().toEpochMilli()
+    sameDayReload.onAppEntered("com.instagram.android", nowMs)
+    nowMs = ZonedDateTime.of(2026, 12, 7, 0, 4, 0, 0, utc).toInstant().toEpochMilli()
+    assertEquals(4L * 60_000L, sameDayReload.getPackageDailyUsageMs("com.instagram.android", nowMs))
+
+    sameDayReload.onAppExitedOrScreenOff(nowMs)
+    val nextDayReload = LocalDailyUsageStore(prefs, clock = { nowMs }, zoneProvider = { utc })
+    assertEquals(4L * 60_000L, nextDayReload.getPackageDailyUsageMs("com.instagram.android", nowMs))
+  }
+
+  @Test
+  fun shouldTriggerFrictionForUsageAndSettingsLimitClampingBehaveCleanly() {
+    // 0m (Always ask on every launch) triggers immediately at 0ms
+    assertTrue(DailyAppUsageTracker.shouldTriggerFrictionForUsage(usedMs = 0L, limitMinutes = 0))
+    assertTrue(DailyAppUsageTracker.shouldTriggerFrictionForUsage(usedMs = 0L, limitMinutes = -5))
+
+    // 30m limit allows <30m, triggers >=30m
+    assertFalse(DailyAppUsageTracker.shouldTriggerFrictionForUsage(usedMs = 29L * 60_000L, limitMinutes = 30))
+    assertTrue(DailyAppUsageTracker.shouldTriggerFrictionForUsage(usedMs = 30L * 60_000L, limitMinutes = 30))
+    assertTrue(DailyAppUsageTracker.shouldTriggerFrictionForUsage(usedMs = 45L * 60_000L, limitMinutes = 30))
+
+    // 60m limit
+    assertFalse(DailyAppUsageTracker.shouldTriggerFrictionForUsage(usedMs = 59L * 60_000L + 59_000L, limitMinutes = 60))
+    assertTrue(DailyAppUsageTracker.shouldTriggerFrictionForUsage(usedMs = 60L * 60_000L, limitMinutes = 60))
+
+    // Sanitization & clamping 0..720m
+    val sanitized =
+      DictationSettings.sanitizeDailyLimits(
+        mapOf(
+          "  " to 30,
+          "com.instagram.android" to 0,
+          "com.reddit.frontpage" to -10,
+          "com.google.android.youtube" to 45,
+          "com.zhiliaoapp.musically" to 999,
+        ),
+      )
+    assertEquals(mapOf("com.google.android.youtube" to 45, "com.zhiliaoapp.musically" to 720), sanitized)
+  }
+
+  @Test
+  fun selfOverlayWindowTransitionDoesNotHideFrictionOverlayWhileMainActivityDoes() {
+    val selfPkg = "com.dim.android"
+    val mainActivity = "com.dim.android.MainActivity"
+
+    // Accessibility overlay window transition must not hide itself
+    assertTrue(
+      MindfulFrictionFilter.isNonActivitySelfWindow(
+        pkg = selfPkg,
+        eventClassName = "com.dim.android.service.MindfulFrictionOverlay\$InterceptingRootLayout",
+        selfPackage = selfPkg,
+        mainActivityClassName = mainActivity,
+      ),
+    )
+    assertFalse(
+      MindfulFrictionFilter.shouldHideActiveOverlayOnWindowChange(
+        activeOverlayPkg = "com.instagram.android",
+        pkg = selfPkg,
+        eventClassName = "com.dim.android.service.MindfulFrictionOverlay\$InterceptingRootLayout",
+        selfPackage = selfPkg,
+        imePackages = emptySet(),
+        mainActivityClassName = mainActivity,
+      ),
+    )
+
+    // Opening MainActivity or switching to launcher/another app must hide the active overlay
+    assertFalse(
+      MindfulFrictionFilter.isNonActivitySelfWindow(
+        pkg = selfPkg,
+        eventClassName = mainActivity,
+        selfPackage = selfPkg,
+        mainActivityClassName = mainActivity,
+      ),
+    )
+    assertTrue(
+      MindfulFrictionFilter.shouldHideActiveOverlayOnWindowChange(
+        activeOverlayPkg = "com.instagram.android",
+        pkg = selfPkg,
+        eventClassName = mainActivity,
+        selfPackage = selfPkg,
+        imePackages = emptySet(),
+        mainActivityClassName = mainActivity,
+      ),
+    )
+    assertTrue(
+      MindfulFrictionFilter.shouldHideActiveOverlayOnWindowChange(
+        activeOverlayPkg = "com.instagram.android",
+        pkg = "com.google.android.apps.nexuslauncher",
+        eventClassName = "com.android.launcher3.Launcher",
+        selfPackage = selfPkg,
+        imePackages = emptySet(),
+        mainActivityClassName = mainActivity,
+      ),
+    )
+    // SystemUI/IME must preserve the overlay
+    assertFalse(
+      MindfulFrictionFilter.shouldHideActiveOverlayOnWindowChange(
+        activeOverlayPkg = "com.instagram.android",
+        pkg = "com.android.systemui",
+        eventClassName = null,
+        selfPackage = selfPkg,
+        imePackages = emptySet(),
+        mainActivityClassName = mainActivity,
+      ),
+    )
   }
 }
 

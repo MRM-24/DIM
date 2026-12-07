@@ -74,8 +74,8 @@ private val SECURITY_BULLETS =
     "API keys, dictation history & Room Studio recording metadata encrypted via Android Keystore (AES-256-GCM)",
     "API key dialog protected with FLAG_SECURE (blocks screenshots/screen-capture)",
     "Room Studio long recordings (>4 MB) auto-delete temporary Gemini Files uploads immediately after transcription",
-    "Mindful App Friction & Resist Streaks inspect only foreground packageName locally (dim_friction_wellbeing, Weekly/Monthly auto-reset, zero PACKAGE_USAGE_STATS, zero screen scraping, zero background workers)",
-    "Net Guard VpnService filters blocked apps locally in memory with zero remote servers or packet logging",
+    "Mindful App Friction, Daily Time Limits & Resist Streaks inspect only foreground packageName/target app usage locally (optional Usage Access queried only for selected apps; local foreground timer resets at midnight; zero telemetry)",
+    "Net Guard VpnService filters blocked apps locally in memory (timed auto-unlocks schedule locally without extra permissions; zero remote servers or packet logging)",
     "DIM excludes itself from Net Guard blocklists so BYOK dictation & Studio traffic always bypass cleanly",
     "Sensitive internal services unexported; anti-tapjacking touch filtering & allowBackup=false active",
     "Passwords & incognito IME fields never dictate, log, or copy to clipboard",
@@ -530,9 +530,11 @@ fun SettingsTab(
               )
             }
             Spacer(Modifier.height(2.dp))
+            val timedCount = settings.frictionAppDailyLimitsMinutes.count { (pkg, mins) -> pkg in settings.frictionTargetApps && mins > 0 }
+            val timingLabel = if (timedCount > 0) " • $timedCount daily limit(s)" else ""
             Text(
               text =
-                "${settings.frictionTargetApps.size} target app(s) • ${settings.frictionWaitSeconds}s pause • ${settings.frictionCooldownMinutes}m pass",
+                "${settings.frictionTargetApps.size} target app(s)$timingLabel • ${settings.frictionWaitSeconds}s pause • ${settings.frictionCooldownMinutes}m pass",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

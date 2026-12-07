@@ -1,14 +1,18 @@
 # DIM
 
-> **Version 1.0** (`com.dim.android`) · Open-Source Android **AI Voice Dictation**, **Diarized Room Studio**, **Local No-Root Net Guard Firewall**, and **Mindful App Friction & Digital Wellbeing** by **MRM-24**
+> **Version 2.0** (`com.dim.android`, `versionCode = 2`) · Open-Source Android **AI Voice Dictation**, **Diarized Room Studio**, **Local No-Root Net Guard Firewall**, and **Mindful App Friction & Daily Time Limits** by **MRM-24**
 
-**DIM** is an open-source, privacy-first Android suite built with Kotlin, Jetpack Compose, and Material 3 (`minSdk 26`, `compileSdk 36`, `targetSdk 36`) inside a **5-tab obsidian-gold Glassmorphism UI** — delivering Bring-Your-Own-Key (BYOK) AI voice dictation, Voice Keyboard, Floating Mic Bubble, Voice Triggers, an inbuilt `.m4a` Room Recorder with multi-speaker diarization and time-synced playback, a local no-root per-app VPN firewall, and selective Mindful App Friction with local Digital Wellbeing & Resist Streaks.
+**DIM** is an open-source, privacy-first Android suite built with Kotlin, Jetpack Compose, and Material 3 (`minSdk 26`, `compileSdk 36`, `targetSdk 36`) inside a **5-tab obsidian-gold Glassmorphism UI** — delivering Bring-Your-Own-Key (BYOK) AI voice dictation, Voice Keyboard, Floating Mic Bubble, Voice Triggers, an inbuilt `.m4a` Room Recorder with multi-speaker diarization and time-synced playback, a local no-root per-app VPN firewall, and selective Mindful App Friction with Daily App Time Limits and local Digital Wellbeing & Resist Streaks.
 
 - **Official Repository & Releases:** [github.com/MRM-24/DIM](https://github.com/MRM-24/DIM) · [Releases](https://github.com/MRM-24/DIM/releases)
 
 ---
 
-## Highlights & Features (v1.0)
+## Highlights & Features (v2.0)
+
+### Seamless In-Place Upgrade (`v1.0` → `v2.0`)
+- **Same Package ID & Signing Key:** `DIM v2.0` keeps `applicationId = "com.dim.android"` and increments `versionCode = 2` (`versionName = "2.0"`), so installing `DIM V2.0.apk` updates cleanly in place over `DIM V1.0.apk` without uninstalling.
+- **All Local Data Preserved:** Encrypted BYOK API keys, dictation history, custom vocabulary, Voice Triggers, Net Firewall rules, Studio recordings/metadata, and Digital Wellbeing & Resist Streak history migrate seamlessly (`CURRENT_TERMS_VERSION = 4` prompts quick review of updated terms).
 
 ### 5-Tab Glassmorphism Architecture
 Navigate seamlessly across `FloatingGlassNavigationBar` under a unified `BrandedTopBar` showing live **Guard** (`Guard` / `Guard · N`) and **Dictation** (`Gemini` / `Groq` / `OpenAI`) status pills:
@@ -26,13 +30,16 @@ Navigate seamlessly across `FloatingGlassNavigationBar` under a unified `Branded
    - **Time-Synced Lyrics / Subtitle Player (`RoomAudioPlayer`):** Scrubber slider, **`-10s`** / **`+10s`** jumps, `1x` / `1.25x` / `1.5x` / `2x` playback speed, Auto-Scroll Sync, tap any transcript line to jump straight to that moment, and **Speaker Rename** aliases (`Speaker 1` → e.g. `Alex`).
    - **Transcript Export:** Copy formatted text, **Share** via system share sheet (`FileProvider` scoped to temporary cache `exports/`), or **Save As** `.txt`, `.srt` subtitles, or `.md`.
 
-3. **Guard (`GuardHubTab` — Segmented Net Firewall + App Friction & Digital Wellbeing)**
+3. **Guard (`GuardHubTab` — Segmented Net Firewall + App Friction, Daily Timers & Digital Wellbeing)**
    - **Net Firewall (`GuardTab` — Local-Only `VpnService` Blocklist):**
      - Uses `VpnService.Builder.addAllowedApplication` **strictly for blocked apps**, routing them into an on-device TUN packet sink with zero remote servers, zero packet forwarding, and zero traffic logging. Allowed apps bypass the VPN completely with zero speed loss or extra battery drain.
      - Independent per-app **Wi-Fi** and **Mobile Data** toggles with real-time `ConnectivityManager.NetworkCallback` switching, mandatory `com.dim.android` self-bypass (never blocks BYOK AI calls even when 0 apps are blocked), Quick Settings tile (**DIM Guard**), boot auto-start, battery & OEM App Launch shortcuts, search, `All` / `Blocked` / `User` / `System Apps` filters, **Allow All Apps**, and **Reset Rules**.
-   - **App Friction & Digital Wellbeing (`MindfulFrictionTab`):**
-     - **Digital Wellbeing & Resist Streaks (`DigitalWellbeingStreakCard`):** Tracks local attempts, resisted opens, focus rate, current & best resist streak, estimated minutes reclaimed, and per-app breakdown in `dim_friction_wellbeing` `SharedPreferences`—with automatic **Weekly** (Monday) or **Monthly** (1st of month) resets, manual reset, and an optional **Open Phone Wellbeing** shortcut when available on the device (**zero `PACKAGE_USAGE_STATS` permission and zero telemetry**).
-     - **Selective Mindful Launch Overlay:** Intercepts only apps you toggle ON using `DictationAccessibilityService` checking foreground `packageName` locally (**never reads screen text or keystrokes; zero background network workers**). Displays `MindfulFrictionOverlay` with your live streak encouragement, animated wait countdown (`3s`–`15s`), **Stay Focused (Go Home)**, and temporary timed passes (`2m`–`30m`).
+     - **Timed Auto-Unlock (`FirewallBlockTimerDialog`):** Tap any app row (or **Set Timer on Blocked Apps** in the hero menu) to configure per-app or bulk temporary block durations (`Always 0m`, `15m`, `30m`, `1h`, `2h`, `4h`, `8h`, `24h`, or custom `1–1440m`) independently for **Wi-Fi**, **Mobile Data**, or **Both**, with live countdown indicators (`N timed` pill / `Auto-unlocks in ...`) and automatic Doze-safe unblocking via `AlarmManager.setAndAllowWhileIdle` (`ACTION_RELOAD`) using zero extra permissions and zero remote servers.
+   - **App Friction, Daily Time Limits & Digital Wellbeing (`MindfulFrictionTab`):**
+     - **Daily App Time Limits (`DailyAppUsageTracker`):** Set per-app or bulk daily allowances (`Always 0m`, `15m`, `30m`, `45m`, `1h`, `1.5h`, `2h`, or custom `1–720m/day`) before mindful friction prompts appear, including live usage progress bars per app and a mid-session timer check when an active session hits its daily allowance.
+     - **Dual Local Timing:** Works out of the box using DIM's local Accessibility foreground session timer (`dim_daily_app_usage`, paused immediately on `ACTION_SCREEN_OFF` and reset daily at midnight), plus optional **Usage Access (`PACKAGE_USAGE_STATS`)** if you choose to grant it for exact system-wide daily app usage parity (queried strictly on-device **only** for friction-selected apps, with zero off-device transmission).
+     - **Digital Wellbeing & Resist Streaks (`DigitalWellbeingStreakCard`):** Tracks local attempts, resisted opens, focus rate, current & best resist streak, estimated minutes reclaimed, and per-app breakdown in `dim_friction_wellbeing` `SharedPreferences`—with automatic **Weekly** (Monday) or **Monthly** (1st of month) resets, manual reset, and an optional **Open Phone Wellbeing** shortcut when available on the device.
+     - **Selective Mindful Launch Overlay:** Intercepts only apps you toggle ON using `DictationAccessibilityService` checking foreground `packageName` locally (**never reads screen text or keystrokes; zero background network workers**). Displays `MindfulFrictionOverlay` with your live streak encouragement, daily timer status when reached, animated wait countdown (`3s`–`15s`), **Stay Focused (Go Home)**, and temporary timed passes (`2m`–`30m`).
      - **Prompt Deck:** Ships with **30+ built-in offline sarcastic reflection prompts** plus custom prompt editing and a strictly manual, user-tapped **"Refresh Sarcastic Deck (BYOK)"** button.
 
 4. **Library (`LibraryTab` — Segmented Dictionary + Voice Triggers)**
@@ -40,13 +47,13 @@ Navigate seamlessly across `FloatingGlassNavigationBar` under a unified `Branded
    - **Triggers:** Create, edit, toggle, and delete **Voice Triggers** (`PHRASE`, `EXACT`, `PREFIX`) supporting both offline **Text Snippets** (`SNIPPET`) and **Custom AI Prompt Triggers** (`AI_INSTRUCTION`, including an optional **AI Draft Instruction** helper).
 
 5. **Settings (`SettingsTab`)**
-   - Multi-provider BYOK API keys & models (**Google Gemini**, **Groq**, **OpenAI**), default **Speaker Diarization**, Transcription & Tone defaults, Language presets (`Auto-Detect (85+)`, `English + Bangla`, `Bangla (bn-BD)`, `English (en-US)`), Quiet-Mic AGC Boost, Silence Auto-Stop, **DIM Voice Keyboard**, **Floating Mic Bubble** (size `38–72 dp`, opacity `30%–100%`, trigger mode, Per-App Overlay Filter with 1-tap **Exclude All Detected Games**), Retention Policy, Net Firewall & App Friction quick controls, Security Hardening summary, built-in **API Key Guides**, searchable **FAQ**, and **Terms / Privacy / License** viewer.
+   - Multi-provider BYOK API keys & models (**Google Gemini**, **Groq**, **OpenAI**), default **Speaker Diarization**, Transcription & Tone defaults, Language presets (`Auto-Detect (85+)`, `English + Bangla`, `Bangla (bn-BD)`, `English (en-US)`), Quiet-Mic AGC Boost, Silence Auto-Stop, **DIM Voice Keyboard**, **Floating Mic Bubble** (size `38–72 dp`, opacity `30%–100%`, trigger mode, Per-App Overlay Filter with 1-tap **Exclude All Detected Games**), Retention Policy, Net Firewall & App Friction quick controls (plus optional Usage Access status), Security Hardening summary, built-in **API Key Guides**, searchable **FAQ**, and **Terms / Privacy / License** viewer.
 
 ---
 
 ## Security & Privacy Architecture
 
-- **Zero Backend, Zero Telemetry, Zero Silent Background Workers:** No developer servers, no remote VPN relays, no analytics/ad SDKs, no cookies, no `PACKAGE_USAGE_STATS` permission, and no `WorkManager` / background network polling.
+- **Zero Backend, Zero Telemetry, Zero Silent Background Workers:** No developer servers, no remote VPN relays, no analytics/ad SDKs, no cookies, and no `WorkManager` / background network polling.
 - **Android Keystore AES-256-GCM Encryption:** All BYOK API keys (`dictation_settings`), saved dictation transcripts (`dictation_history.db`), and Studio recording metadata/diarized transcripts (`recordings_meta/`) are encrypted at rest via `KeystoreCrypto`.
 - **On-Device Hardening:** `FLAG_SECURE` on the API key dialog, `filterTouchesWhenObscured` anti-tapjacking, `allowBackup="false"` + backup/extraction exclusion rules, strict TLS (`cleartextTrafficPermitted="false"`), URL/credential scrubbing in errors, unexported internal components (`FloatingDictationService`, `RoomRecorderService`, `MicBridgeActivity`, `DimGuardVpnService`, `FileProvider`), and strict password/incognito field bypass (`isPassword`, `IME_FLAG_NO_PERSONALIZED_LEARNING`, `EXTRA_IS_SENSITIVE` clipboard fallback with auto-restore).
 - Read full legal & privacy disclosures: [PRIVACY.md](PRIVACY.md) · [TERMS.md](TERMS.md) · [NOTICE](NOTICE) · [LICENSE](LICENSE)
@@ -58,7 +65,8 @@ Navigate seamlessly across `FloatingGlassNavigationBar` under a unified `Branded
 | Permission | Purpose | Scope / Safeguard |
 |---|---|---|
 | `RECORD_AUDIO` (+ `FOREGROUND_SERVICE_MICROPHONE`) | Voice capture during dictation & Room Recorder | Active **only** while dictating or recording; never passive or on boot |
-| `BIND_ACCESSIBILITY_SERVICE` | Floating Mic cursor insertion & optional App Friction | Ignores password fields; friction checks foreground `packageName` only; never logs/uploads screen contents |
+| `BIND_ACCESSIBILITY_SERVICE` | Floating Mic cursor insertion, optional App Friction & local daily timer | Ignores password fields; friction/timer checks foreground `packageName` only; never logs/uploads screen contents |
+| `PACKAGE_USAGE_STATS` (Usage Access — Optional) | Exact system-wide daily usage totals for Daily App Time Limits | Disabled by default; queried locally **only** for friction-selected apps (`frictionTargetApps`); zero off-device upload |
 | `SYSTEM_ALERT_WINDOW` | Optional fallback floating mic overlay | Not needed when Accessibility Service, Room Recorder, Net Firewall, or Voice Keyboard is used |
 | `BIND_VPN_SERVICE` (+ `FOREGROUND_SERVICE_SPECIAL_USE`) | Local Net Firewall blocklist TUN packet sink | 100% on-device; zero remote servers; excludes `com.dim.android` |
 | `QUERY_ALL_PACKAGES` | List apps in **Net Firewall**, **App Friction**, & **Overlay Filter** | Read locally on-device only; never transmitted |
@@ -121,7 +129,7 @@ Release builds enable R8 code shrinking (`isMinifyEnabled = true`), resource shr
 
 The workflow [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml) (**Build DIM APK**) runs on `push` / `pull_request` (`main`, `master`) and manual `workflow_dispatch`:
 - Always executes `./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace` and uploads **`DIM-debug-apk`** (`DIM-debug.apk`).
-- To also build and upload the signed Release APK artifact (**`DIM-V1.0-release-apk`** → `DIM-V1.0-release.apk`), configure all four secrets under **GitHub Repository → Settings → Secrets and variables → Actions**:
+- To also build and upload the signed Release APK artifact (**`DIM-V2.0-release-apk`** → `DIM-V2.0-release.apk`), configure all four secrets under **GitHub Repository → Settings → Secrets and variables → Actions**:
   - `DIM_KEYSTORE_BASE64` — Base64-encoded release `.jks` keystore (`base64 -w 0 dim-release.jks` on Linux/macOS, or `[Convert]::ToBase64String([IO.File]::ReadAllBytes("dim-release.jks"))` in PowerShell)
   - `DIM_KEYSTORE_PASSWORD` — Keystore password
   - `DIM_KEY_ALIAS` — Signing key alias

@@ -1,5 +1,6 @@
 package com.dim.android.firewall.service
 
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -19,6 +20,7 @@ import androidx.core.content.ContextCompat
 import com.dim.android.DimApp
 import com.dim.android.MainActivity
 import com.dim.android.R
+import com.dim.android.firewall.data.FirewallRepository
 import com.dim.android.firewall.model.ActiveNetworkType
 import com.dim.android.firewall.model.FirewallPreferences
 import com.dim.android.firewall.util.NetworkMonitor
@@ -29,6 +31,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -52,6 +55,7 @@ class DimGuardVpnService : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
     private var packetDrainJob: Job? = null
     private var monitorJob: Job? = null
+    private var autoUnlockJob: Job? = null
 
     private var lastAppliedNetwork: ActiveNetworkType? = null
     private var lastAppliedBlocked: Set<String>? = null
@@ -76,11 +80,20 @@ class DimGuardVpnService : VpnService() {
                     isForegroundActive &&
                     monitorJob?.isActive == true
                 ) {
+                    serviceScope.launch {
+                        repository.pruneExpiredRules(System.currentTimeMillis())
+                    }
                     return START_STICKY
                 }
                 if (!isForegroundActive) {
                     val initialNetwork = NetworkMonitor.getCurrentNetworkType(this)
                     promoteToForeground(initialNetwork, 0)
+                }
+                if (intent?.action == ACTION_RELOAD && monitorJob?.isActive == true) {
+                    serviceScope.launch {
+                        repository.pruneExpiredRules(System.currentTimeMillis())
+                    }
+                    return START_STICKY
                 }
                 startRuleAndNetworkObserver(ensureEnabled = intent?.action == ACTION_START)
                 return START_STICKY
@@ -93,6 +106,7 @@ class DimGuardVpnService : VpnService() {
         if (monitorJob?.isActive == true) return
 
         monitorJob = serviceScope.launch {
+            repository.pruneExpiredRules(System.currentTimeMillis())
             if (ensureEnabled && currentCoroutineContext().isActive) {
                 // Guarantee DataStore reflects enabled=true before preferencesFlow is evaluated
                 repository.setFirewallEnabled(true)
@@ -103,13 +117,63 @@ class DimGuardVpnService : VpnService() {
             ) { prefs, network ->
                 prefs to network
             }.collect { (prefs, network) ->
+                val nowMs = System.currentTimeMillis()
+                val (_, hasExpired) = FirewallRepository.pruneExpiredPreferences(prefs, nowMs)
+                if (hasExpired) {
+                    repository.pruneExpiredRules(nowMs)
+                    return@collect
+                }
                 if (!prefs.firewallEnabled) {
                     stopFirewallInternal()
                     return@collect
                 }
+                scheduleNextAutoUnlock(prefs, nowMs)
                 applyRulesForNetwork(prefs, network)
             }
         }
+    }
+
+    private fun scheduleNextAutoUnlock(prefs: FirewallPreferences, nowMs: Long) {
+        cancelAutoUnlock()
+        val nextMs = FirewallRepository.earliestUnlockTimestamp(prefs, nowMs) ?: return
+        val delayMs = (nextMs - nowMs).coerceAtLeast(250L)
+
+        autoUnlockJob = serviceScope.launch {
+            delay(delayMs)
+            repository.pruneExpiredRules(System.currentTimeMillis())
+        }
+
+        val alarmManager = getSystemService(AlarmManager::class.java)
+        if (alarmManager != null) {
+            runCatching {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    nextMs,
+                    buildReloadAlarmPendingIntent()
+                )
+            }
+        }
+    }
+
+    private fun cancelAutoUnlock() {
+        autoUnlockJob?.cancel()
+        autoUnlockJob = null
+        val alarmManager = getSystemService(AlarmManager::class.java) ?: return
+        runCatching {
+            alarmManager.cancel(buildReloadAlarmPendingIntent())
+        }
+    }
+
+    private fun buildReloadAlarmPendingIntent(): PendingIntent {
+        val reloadIntent = Intent(this, DimGuardVpnService::class.java).apply {
+            action = ACTION_RELOAD
+        }
+        return PendingIntent.getForegroundService(
+            this,
+            AUTO_UNLOCK_ALARM_REQUEST_CODE,
+            reloadIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
     }
 
     private suspend fun applyRulesForNetwork(
@@ -278,6 +342,8 @@ class DimGuardVpnService : VpnService() {
     }
 
     private fun stopFirewallInternal() {
+        cancelAutoUnlock()
+
         monitorJob?.cancel()
         monitorJob = null
 
@@ -305,6 +371,7 @@ class DimGuardVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        cancelAutoUnlock()
         packetDrainJob?.cancel()
         monitorJob?.cancel()
         runCatching { vpnInterface?.close() }
@@ -402,6 +469,7 @@ class DimGuardVpnService : VpnService() {
 
         private const val NOTIFICATION_CHANNEL_ID = "dim_guard_firewall_channel"
         private const val NOTIFICATION_ID = 1042
+        private const val AUTO_UNLOCK_ALARM_REQUEST_CODE = 2
         private const val LOCAL_IPV4_ADDRESS = "10.215.173.1"
         private const val LOCAL_IPV6_ADDRESS = "fd00:1:fd00:1:fd00:1:fd00:1"
         private const val LOCAL_DNS_IPV4 = "10.10.10.10"

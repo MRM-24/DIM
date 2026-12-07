@@ -17,6 +17,7 @@
 -keep class com.dim.android.data.FrictionResetCycle { *; }
 -keep class com.dim.android.data.AppFrictionStats { *; }
 -keep class com.dim.android.data.FrictionWellbeingState { *; }
+-keep class com.dim.android.data.DailyAppUsageSnapshot { *; }
 -keep class com.dim.android.gemini.DiarizedTurn { *; }
 -keep class com.dim.android.gemini.DiarizedTranscriptResult { *; }
 -keepclassmembers class com.dim.android.** {

@@ -66,6 +66,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.dim.android.data.DailyAppUsageTracker
 import com.dim.android.data.DictationProvider
 import com.dim.android.data.DictationSettings
 import com.dim.android.firewall.ui.FirewallViewModel
@@ -295,12 +296,16 @@ fun MainScreen(
               val frictionBlockedCount by vm.frictionBlockedCount.collectAsState()
               val frictionProceededCount by vm.frictionProceededCount.collectAsState()
               val wellbeingState by vm.wellbeingState.collectAsState()
+              val usageAccessGranted by vm.usageAccessGranted.collectAsState()
+              val dailyAppUsageMs by vm.dailyAppUsageMs.collectAsState()
               val isRefreshingPrompts by vm.isRefreshingPrompts.collectAsState()
               GuardHubTab(
                 uiState = firewallUiState,
                 settings = settings,
                 wellbeingState = wellbeingState,
                 accessibilityReady = a11yReady,
+                usageAccessGranted = usageAccessGranted,
+                dailyAppUsageMs = dailyAppUsageMs,
                 frictionBlockedCount = frictionBlockedCount,
                 frictionProceededCount = frictionProceededCount,
                 isRefreshingPrompts = isRefreshingPrompts,
@@ -321,6 +326,8 @@ fun MainScreen(
                 onOpenBackgroundSettings = onOpenBackgroundSettings,
                 onDismissBackgroundCard = firewallVm::dismissBackgroundCard,
                 onShowBackgroundCard = firewallVm::showBackgroundCard,
+                onSetTimedBlock = firewallVm::setTimedBlock,
+                onSetBulkTimedUnlock = firewallVm::setBulkTimedUnlock,
                 onToggleFrictionEnabled = vm::setFrictionEnabled,
                 onToggleFrictionApp = vm::toggleFrictionApp,
                 onSelectCommonDistractingApps = vm::selectCommonDistractingApps,
@@ -337,8 +344,13 @@ fun MainScreen(
                 },
                 onSetFrictionResetCycle = vm::setFrictionResetCycle,
                 onResetFrictionWellbeingStats = vm::resetFrictionWellbeingStats,
+                onSetFrictionAppDailyLimit = vm::setFrictionAppDailyLimit,
+                onSetBulkFrictionDailyLimit = vm::setBulkFrictionDailyLimit,
                 onOpenAccessibilitySettings = {
                   context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                },
+                onOpenUsageAccessSettings = {
+                  context.startActivity(DailyAppUsageTracker.buildUsageAccessSettingsIntent(context))
                 },
                 onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
               )

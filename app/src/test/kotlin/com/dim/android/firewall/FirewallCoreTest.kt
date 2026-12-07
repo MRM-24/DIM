@@ -12,8 +12,10 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.dim.android.firewall.data.FirewallRepository
 
 class FirewallCoreTest {
 
@@ -219,5 +221,131 @@ class FirewallCoreTest {
             userFiltered.allApps.map { it.packageName }
         )
         assertNotEquals(userFiltered.selectedFilter, AppFilter.ALL)
+    }
+
+    @Test
+    fun pruneExpiredPreferences_removesExpiredAndStaleEntriesIndependently() {
+        val nowMs = 10_000L
+        val prefs = FirewallPreferences(
+            blockedWifi = setOf(
+                "com.app.expired",
+                "com.app.active",
+                "com.app.perm",
+                "com.app.both"
+            ),
+            blockedMobile = setOf(
+                "com.app.both",
+                "com.app.mobileExpired"
+            ),
+            wifiUnlockAt = mapOf(
+                "com.app.expired" to 10_000L,
+                "com.app.active" to 25_000L,
+                "com.app.both" to 9_000L,
+                "com.app.stale" to 50_000L
+            ),
+            mobileUnlockAt = mapOf(
+                "com.app.both" to 30_000L,
+                "com.app.mobileExpired" to 5_000L,
+                "com.app.staleMobile" to 60_000L
+            )
+        )
+
+        val (pruned, changed) = FirewallRepository.pruneExpiredPreferences(prefs, nowMs)
+        assertTrue(changed)
+        assertEquals(setOf("com.app.active", "com.app.perm"), pruned.blockedWifi)
+        assertEquals(setOf("com.app.both"), pruned.blockedMobile)
+        assertEquals(mapOf("com.app.active" to 25_000L), pruned.wifiUnlockAt)
+        assertEquals(mapOf("com.app.both" to 30_000L), pruned.mobileUnlockAt)
+
+        val (secondPass, secondChanged) = FirewallRepository.pruneExpiredPreferences(pruned, nowMs)
+        assertFalse(secondChanged)
+        assertEquals(pruned, secondPass)
+    }
+
+    @Test
+    fun earliestUnlockTimestamp_ignoresStaleAndExpiredAndReturnsMinimum() {
+        val nowMs = 10_000L
+        val emptyOrStale = FirewallPreferences(
+            blockedWifi = setOf("com.app.expired"),
+            blockedMobile = emptySet(),
+            wifiUnlockAt = mapOf(
+                "com.app.expired" to 10_000L,
+                "com.app.stale" to 12_000L
+            ),
+            mobileUnlockAt = mapOf(
+                "com.app.staleMobile" to 11_000L
+            )
+        )
+        assertNull(FirewallRepository.earliestUnlockTimestamp(emptyOrStale, nowMs))
+
+        val mixed = FirewallPreferences(
+            blockedWifi = setOf("com.app.a", "com.app.b"),
+            blockedMobile = setOf("com.app.c"),
+            wifiUnlockAt = mapOf(
+                "com.app.a" to 25_000L,
+                "com.app.b" to 8_000L,
+                "com.app.unblocked" to 12_000L
+            ),
+            mobileUnlockAt = mapOf(
+                "com.app.c" to 18_000L,
+                "com.app.unblockedMobile" to 11_000L
+            )
+        )
+        assertEquals(18_000L, FirewallRepository.earliestUnlockTimestamp(mixed, nowMs))
+    }
+
+    @Test
+    fun buildFirewallUiState_exposesPerNetworkTimersAndTimedCount() {
+        val apps = listOf(
+            InstalledApp(packageName = "com.example.alpha", label = "Alpha", isSystemApp = false, uid = 10001),
+            InstalledApp(packageName = "com.example.beta", label = "Beta", isSystemApp = false, uid = 10002),
+            InstalledApp(packageName = "com.android.sys", label = "System", isSystemApp = true, uid = 1000)
+        )
+        val installedPkgSet = apps.mapTo(HashSet()) { it.packageName }
+        val prefs = FirewallPreferences(
+            firewallEnabled = true,
+            showSystemApps = true,
+            blockedWifi = setOf("com.example.alpha", "com.example.beta"),
+            blockedMobile = setOf("com.example.alpha", "com.android.sys"),
+            wifiUnlockAt = mapOf(
+                "com.example.alpha" to 20_000L,
+                "com.example.uninstalled" to 11_000L
+            ),
+            mobileUnlockAt = mapOf(
+                "com.example.alpha" to 15_000L,
+                "com.example.beta" to 99_000L,
+                "com.android.sys" to 40_000L
+            )
+        )
+
+        val state = buildFirewallUiState(
+            apps = apps,
+            installedPackageSet = installedPkgSet,
+            isLoading = false,
+            prefs = prefs,
+            activeNetwork = ActiveNetworkType.WIFI,
+            snapshot = RuntimeSnapshot(isRunning = true, tunnelActive = true),
+            searchQuery = "",
+            selectedFilter = AppFilter.ALL,
+            isBatteryExempt = true
+        )
+
+        assertEquals(2, state.timedRulesCount)
+        assertEquals(3, state.totalAppsWithRulesCount)
+
+        val alpha = state.visibleApps.first { it.app.packageName == "com.example.alpha" }
+        assertEquals(20_000L, alpha.wifiUnlockAtMs)
+        assertEquals(15_000L, alpha.mobileUnlockAtMs)
+        assertEquals(15_000L, alpha.earliestUnlockAtMs)
+
+        val beta = state.visibleApps.first { it.app.packageName == "com.example.beta" }
+        assertNull(beta.wifiUnlockAtMs)
+        assertNull(beta.mobileUnlockAtMs)
+        assertNull(beta.earliestUnlockAtMs)
+
+        val sys = state.visibleApps.first { it.app.packageName == "com.android.sys" }
+        assertNull(sys.wifiUnlockAtMs)
+        assertEquals(40_000L, sys.mobileUnlockAtMs)
+        assertEquals(40_000L, sys.earliestUnlockAtMs)
     }
 }

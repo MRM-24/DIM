@@ -73,12 +73,12 @@ jobs:
           DIM_KEY_PASSWORD: ${{ secrets.DIM_KEY_PASSWORD }}
         run: |
           ./gradlew assembleRelease --stacktrace
-          cp app/build/outputs/apk/release/DIM-release.apk "$RUNNER_TEMP/DIM-V1.0-release.apk"
+          cp app/build/outputs/apk/release/DIM-release.apk "$RUNNER_TEMP/DIM-V2.0-release.apk"
 
       - name: Upload Signed Release APK
         if: steps.check_signing.outputs.enabled == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: DIM-V1.0-release-apk
-          path: ${{ runner.temp }}/DIM-V1.0-release.apk
+          name: DIM-V2.0-release-apk
+          path: ${{ runner.temp }}/DIM-V2.0-release.apk
           if-no-files-found: error

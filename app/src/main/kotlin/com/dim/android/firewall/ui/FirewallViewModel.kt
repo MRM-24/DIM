@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -28,9 +29,16 @@ import kotlinx.coroutines.launch
 data class AppRuleRowItem(
     val app: InstalledApp,
     val blockWifi: Boolean,
-    val blockMobile: Boolean
+    val blockMobile: Boolean,
+    val wifiUnlockAtMs: Long? = null,
+    val mobileUnlockAtMs: Long? = null
 ) {
     val isAnyBlocked: Boolean get() = blockWifi || blockMobile
+    val earliestUnlockAtMs: Long?
+        get() = when {
+            wifiUnlockAtMs != null && mobileUnlockAtMs != null -> minOf(wifiUnlockAtMs, mobileUnlockAtMs)
+            else -> wifiUnlockAtMs ?: mobileUnlockAtMs
+        }
 }
 
 @Immutable
@@ -42,6 +50,7 @@ data class FirewallUiState(
     val activeNetwork: ActiveNetworkType = ActiveNetworkType.NONE,
     val activeNetworkBlockedCount: Int = 0,
     val totalAppsWithRulesCount: Int = 0,
+    val timedRulesCount: Int = 0,
     val searchQuery: String = "",
     val selectedFilter: AppFilter = AppFilter.ALL,
     val showSystemApps: Boolean = false,
@@ -133,6 +142,7 @@ class FirewallViewModel(application: Application) : AndroidViewModel(application
         )
 
     init {
+        viewModelScope.launch { repository.pruneExpiredRules() }
         refreshApps()
     }
 
@@ -146,6 +156,7 @@ class FirewallViewModel(application: Application) : AndroidViewModel(application
 
     fun refreshBatteryStatus() {
         isBatteryExempt.value = BackgroundSettingsHelper.isIgnoringBatteryOptimizations(appContext)
+        viewModelScope.launch { repository.pruneExpiredRules() }
     }
 
     fun onSearchQueryChanged(query: String) {
@@ -213,6 +224,24 @@ class FirewallViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun setTimedBlock(
+        packageName: String,
+        applyWifi: Boolean,
+        applyMobile: Boolean,
+        durationMinutes: Int
+    ) {
+        viewModelScope.launch {
+            repository.setTimedBlock(packageName, applyWifi, applyMobile, durationMinutes)
+        }
+    }
+
+    fun setBulkTimedUnlock(durationMinutes: Int) {
+        viewModelScope.launch {
+            val prefs = repository.preferencesFlow.first()
+            repository.setBulkTimedUnlock(prefs.blockedWifi + prefs.blockedMobile, durationMinutes)
+        }
+    }
+
     fun allowAll() {
         viewModelScope.launch {
             repository.allowAll()
@@ -249,11 +278,17 @@ internal fun buildFirewallUiState(
     val totalRulesCount = prefs.blockedWifi.count { it in installedPackageSet } +
         prefs.blockedMobile.count { it !in prefs.blockedWifi && it in installedPackageSet }
 
+    var timedRulesCount = 0
     val visibleRows = buildList(apps.size) {
         for (app in apps) {
             val blockWifi = app.packageName in prefs.blockedWifi
             val blockMobile = app.packageName in prefs.blockedMobile
             val anyBlocked = blockWifi || blockMobile
+            val wifiUnlockAtMs = if (blockWifi) prefs.wifiUnlockAt[app.packageName] else null
+            val mobileUnlockAtMs = if (blockMobile) prefs.mobileUnlockAt[app.packageName] else null
+            if (wifiUnlockAtMs != null || mobileUnlockAtMs != null) {
+                timedRulesCount++
+            }
 
             val systemVisibilityPass = when (selectedFilter) {
                 AppFilter.SYSTEM -> app.isSystemApp
@@ -274,7 +309,9 @@ internal fun buildFirewallUiState(
                 AppRuleRowItem(
                     app = app,
                     blockWifi = blockWifi,
-                    blockMobile = blockMobile
+                    blockMobile = blockMobile,
+                    wifiUnlockAtMs = wifiUnlockAtMs,
+                    mobileUnlockAtMs = mobileUnlockAtMs
                 )
             )
         }
@@ -288,6 +325,7 @@ internal fun buildFirewallUiState(
         activeNetwork = activeNetwork,
         activeNetworkBlockedCount = activeBlockedCount,
         totalAppsWithRulesCount = totalRulesCount,
+        timedRulesCount = timedRulesCount,
         searchQuery = searchQuery,
         selectedFilter = selectedFilter,
         showSystemApps = prefs.showSystemApps,

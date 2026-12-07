@@ -120,6 +120,7 @@ data class DictationSettings(
   val voiceTriggers: List<VoiceTrigger> = emptyList(),
   val frictionEnabled: Boolean = false,
   val frictionTargetApps: Set<String> = emptySet(),
+  val frictionAppDailyLimitsMinutes: Map<String, Int> = emptyMap(),
   val frictionWaitSeconds: Int = 5,
   val frictionCooldownMinutes: Int = 5,
   val frictionPrompts: List<String> = MindfulFrictionDefaults.DEFAULT_PROMPTS,
@@ -146,7 +147,16 @@ data class DictationSettings(
   }
 
   companion object {
-    const val CURRENT_TERMS_VERSION = 3
+    const val CURRENT_TERMS_VERSION = 4
+
+    internal fun sanitizeDailyLimits(raw: Map<String, Int>): Map<String, Int> =
+      raw
+        .mapNotNull { (pkg, mins) ->
+          val cleanPkg = pkg.trim()
+          val clamped = mins.coerceIn(0, 720)
+          if (cleanPkg.isEmpty() || clamped <= 0) null else cleanPkg to clamped
+        }
+        .toMap()
   }
 }
 
@@ -168,6 +178,7 @@ class SettingsStore(context: Context) {
     val allowed = decodeStringList(KEY_ALLOWED_APPS).toSet()
     val triggers = decodeVoiceTriggers()
     val frictionApps = decodeStringList(KEY_FRICTION_TARGET_APPS).toSet()
+    val frictionDailyLimits = decodeDailyLimitsMap()
     val frictionPrompts =
       if (prefs.contains(KEY_FRICTION_PROMPTS)) {
         decodeStringList(KEY_FRICTION_PROMPTS)
@@ -216,6 +227,7 @@ class SettingsStore(context: Context) {
       voiceTriggers = triggers.take(200),
       frictionEnabled = prefs.getBoolean(KEY_FRICTION_ENABLED, false),
       frictionTargetApps = frictionApps,
+      frictionAppDailyLimitsMinutes = frictionDailyLimits,
       frictionWaitSeconds = prefs.getInt(KEY_FRICTION_WAIT_SEC, 5).coerceIn(1, 60),
       frictionCooldownMinutes = prefs.getInt(KEY_FRICTION_COOLDOWN_MIN, 5).coerceIn(1, 120),
       frictionPrompts = frictionPrompts.take(200),
@@ -232,6 +244,13 @@ class SettingsStore(context: Context) {
   private fun decodeVoiceTriggers(): List<VoiceTrigger> {
     val raw = prefs.getString(KEY_VOICE_TRIGGERS, "[]") ?: "[]"
     return runCatching { json.decodeFromString<List<VoiceTrigger>>(raw) }.getOrDefault(emptyList())
+  }
+
+  private fun decodeDailyLimitsMap(): Map<String, Int> {
+    val raw = prefs.getString(KEY_FRICTION_APP_DAILY_LIMITS, null) ?: return emptyMap()
+    return runCatching {
+      DictationSettings.sanitizeDailyLimits(json.decodeFromString<Map<String, Int>>(raw))
+    }.getOrDefault(emptyMap())
   }
 
   fun updateApiKey(rawKey: String, provider: DictationProvider = DictationProvider.GEMINI) {
@@ -292,6 +311,13 @@ class SettingsStore(context: Context) {
       next = next.copy(frictionPrompts = cleaned)
     }
 
+    val sanitizedLimits = DictationSettings.sanitizeDailyLimits(next.frictionAppDailyLimitsMinutes)
+    if (sanitizedLimits != next.frictionAppDailyLimitsMinutes) {
+      next = next.copy(frictionAppDailyLimitsMinutes = sanitizedLimits)
+    }
+    val frictionDailyLimitsChanged =
+      prev.frictionAppDailyLimitsMinutes != next.frictionAppDailyLimitsMinutes
+
     _settings.value = next
 
     ioScope.launch {
@@ -340,6 +366,12 @@ class SettingsStore(context: Context) {
             json.encodeToString(next.frictionTargetApps.toList().sorted()),
           )
         }
+        if (frictionDailyLimitsChanged) {
+          putString(
+            KEY_FRICTION_APP_DAILY_LIMITS,
+            json.encodeToString(next.frictionAppDailyLimitsMinutes),
+          )
+        }
         if (frictionPromptsChanged) {
           putString(KEY_FRICTION_PROMPTS, json.encodeToString(next.frictionPrompts))
         }
@@ -383,6 +415,7 @@ class SettingsStore(context: Context) {
     private const val KEY_VOICE_TRIGGERS = "voice_triggers"
     private const val KEY_FRICTION_ENABLED = "friction_enabled"
     private const val KEY_FRICTION_TARGET_APPS = "friction_target_apps"
+    private const val KEY_FRICTION_APP_DAILY_LIMITS = "friction_app_daily_limits"
     private const val KEY_FRICTION_WAIT_SEC = "friction_wait_seconds"
     private const val KEY_FRICTION_COOLDOWN_MIN = "friction_cooldown_minutes"
     private const val KEY_FRICTION_PROMPTS = "friction_prompts"

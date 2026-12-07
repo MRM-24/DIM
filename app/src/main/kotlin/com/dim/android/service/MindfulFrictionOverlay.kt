@@ -35,6 +35,7 @@ class MindfulFrictionOverlay(
   private val rootLayout: InterceptingRootLayout
   private val appIconView: ImageView
   private val appNameLabel: TextView
+  private val dailyLimitLabel: TextView
   private val streakBadgeLabel: TextView
   private val promptLabel: TextView
   private val countdownLabel: TextView
@@ -154,6 +155,30 @@ class MindfulFrictionOverlay(
           ).apply {
             topMargin = dp(16)
             bottomMargin = dp(14)
+          }
+      }
+
+    dailyLimitLabel =
+      TextView(context).apply {
+        setTextColor("#FCA5A5".toColorInt())
+        textSize = 12f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setPadding(dp(12), dp(6), dp(12), dp(6))
+        visibility = View.GONE
+        background =
+          GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(12).toFloat()
+            setColor("#24F87171".toColorInt())
+            setStroke(dp(1), "#66F87171".toColorInt())
+          }
+        layoutParams =
+          LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+          ).apply {
+            bottomMargin = dp(8)
           }
       }
 
@@ -277,6 +302,7 @@ class MindfulFrictionOverlay(
 
     card.addView(headerRow)
     card.addView(divider)
+    card.addView(dailyLimitLabel)
     card.addView(streakBadgeLabel)
     card.addView(promptLabel)
     card.addView(countdownLabel)
@@ -307,6 +333,8 @@ class MindfulFrictionOverlay(
     waitSeconds: Int,
     cooldownMinutes: Int,
     wellbeing: FrictionWellbeingState = FrictionWellbeingState(),
+    dailyUsedMs: Long = 0L,
+    dailyLimitMinutes: Int = 0,
   ) {
     if (isShowing && currentPackageName == packageName) return
     timer?.cancel()
@@ -324,6 +352,13 @@ class MindfulFrictionOverlay(
       appIconView.visibility = View.VISIBLE
     } else {
       appIconView.visibility = View.GONE
+    }
+    if (dailyLimitMinutes > 0) {
+      val usedMin = (dailyUsedMs / 60_000L).toInt().coerceAtLeast(0)
+      dailyLimitLabel.text = "Daily limit reached: ${usedMin}m / ${dailyLimitMinutes}m used today"
+      dailyLimitLabel.visibility = View.VISIBLE
+    } else {
+      dailyLimitLabel.visibility = View.GONE
     }
     renderWellbeingStreak(packageName, appLabel, wellbeing)
     promptLabel.text = prompt

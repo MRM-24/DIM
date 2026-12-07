@@ -63,6 +63,8 @@ fun GuardHubTab(
     settings: DictationSettings,
     wellbeingState: FrictionWellbeingState,
     accessibilityReady: Boolean,
+    usageAccessGranted: Boolean,
+    dailyAppUsageMs: Map<String, Long>,
     frictionBlockedCount: Int,
     frictionProceededCount: Int,
     isRefreshingPrompts: Boolean,
@@ -81,6 +83,8 @@ fun GuardHubTab(
     onOpenBackgroundSettings: () -> Unit,
     onDismissBackgroundCard: () -> Unit,
     onShowBackgroundCard: () -> Unit,
+    onSetTimedBlock: (String, Boolean, Boolean, Int) -> Unit,
+    onSetBulkTimedUnlock: (Int) -> Unit,
     onToggleFrictionEnabled: (Boolean) -> Unit,
     onToggleFrictionApp: (String) -> Unit,
     onSelectCommonDistractingApps: (Set<String>) -> Unit,
@@ -93,7 +97,10 @@ fun GuardHubTab(
     onRefreshFrictionPromptsAi: () -> Unit,
     onSetFrictionResetCycle: (FrictionResetCycle) -> Unit,
     onResetFrictionWellbeingStats: () -> Unit,
+    onSetFrictionAppDailyLimit: (String, Int) -> Unit,
+    onSetBulkFrictionDailyLimit: (Set<String>, Int) -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
+    onOpenUsageAccessSettings: () -> Unit,
     onShowMessage: (String) -> Unit,
 ) {
     var selectedSegment by rememberSaveable { mutableIntStateOf(SEGMENT_NET_FIREWALL) }
@@ -153,6 +160,8 @@ fun GuardHubTab(
                         onOpenBackgroundSettings = onOpenBackgroundSettings,
                         onDismissBackgroundCard = onDismissBackgroundCard,
                         onShowBackgroundCard = onShowBackgroundCard,
+                        onSetTimedBlock = onSetTimedBlock,
+                        onSetBulkTimedUnlock = onSetBulkTimedUnlock,
                         onShowMessage = onShowMessage,
                     )
                 } else {
@@ -161,6 +170,8 @@ fun GuardHubTab(
                         settings = settings,
                         wellbeingState = wellbeingState,
                         accessibilityReady = accessibilityReady,
+                        usageAccessGranted = usageAccessGranted,
+                        dailyAppUsageMs = dailyAppUsageMs,
                         frictionBlockedCount = frictionBlockedCount,
                         frictionProceededCount = frictionProceededCount,
                         isRefreshingPrompts = isRefreshingPrompts,
@@ -177,7 +188,10 @@ fun GuardHubTab(
                         onRefreshFrictionPromptsAi = onRefreshFrictionPromptsAi,
                         onSetFrictionResetCycle = onSetFrictionResetCycle,
                         onResetFrictionWellbeingStats = onResetFrictionWellbeingStats,
+                        onSetFrictionAppDailyLimit = onSetFrictionAppDailyLimit,
+                        onSetBulkFrictionDailyLimit = onSetBulkFrictionDailyLimit,
                         onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                        onOpenUsageAccessSettings = onOpenUsageAccessSettings,
                         onShowMessage = onShowMessage,
                     )
                 }

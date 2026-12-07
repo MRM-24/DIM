@@ -37,6 +37,7 @@ class BootReceiver : BroadcastReceiver() {
                 if (FirewallRuntimeState.isRunningOrStarting()) {
                     return@launch
                 }
+                repository.pruneExpiredRules(System.currentTimeMillis())
                 val prefs = repository.preferencesFlow.first()
                 if (!FirewallRuntimeState.isRunningOrStarting() &&
                     prefs.firewallEnabled &&

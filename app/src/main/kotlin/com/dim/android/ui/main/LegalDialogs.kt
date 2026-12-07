@@ -180,10 +180,10 @@ fun TermsConsentScreen(
         ConsentHeroHeader()
 
         LegalSectionCard(
-          title = "1. Release v1.0, Open Source License & Attribution",
+          title = "1. Release v2.0, Open Source License & Attribution",
           body =
-            "• DIM v1.0 (com.dim.android) is an open-source Android voice dictation, Room Studio, Voice Triggers, Mindful App Friction, Digital Wellbeing & Resist Streaks, and Net Guard privacy suite under Copyright (c) 2026 MRM-24 (repository: https://github.com/MRM-24/DIM).\n" +
-              "• Licensed under the GNU General Public License v3.0 (GPL-3.0).\n" +
+            "• DIM v2.0 (com.dim.android) is an open-source Android voice dictation, Room Studio, Voice Triggers, Mindful App Friction, Daily App Time Limits, Digital Wellbeing & Resist Streaks, and Net Guard privacy suite under Copyright (c) 2026 MRM-24 (repository: https://github.com/MRM-24/DIM).\n" +
+              "• Licensed under the GNU General Public License v3.0 (GPL-3.0). Installing DIM v2.0 over DIM v1.0 upgrades seamlessly in place while preserving your encrypted API keys, history, triggers, firewall rules, recordings, and streaks.\n" +
               "• You are free to audit, build, modify, and share the source code under GPL-3.0. Anyone copying, forking, repackaging, or redistributing this app or code MUST retain copyright notices and attribution to MRM-24, preserve the repository link (https://github.com/MRM-24/DIM), document changes, and distribute modifications under GPL-3.0 with Corresponding Source.",
         )
 
@@ -191,7 +191,7 @@ fun TermsConsentScreen(
           title = "2. Zero Backend, Zero Telemetry & Zero Cookies",
           body =
             "• No Developer Servers: The author (MRM-24) operates no backend servers, no remote VPN relays, no cloud storage, and no user accounts.\n" +
-              "• Zero Data Collection: MRM-24 never receives, inspects, logs, or accesses your voice recordings, room transcripts, voice triggers, wellbeing streak stats, firewall rules, network packets, IP addresses, or personal data.\n" +
+              "• Zero Data Collection: MRM-24 never receives, inspects, logs, or accesses your voice recordings, room transcripts, voice triggers, daily app usage times, wellbeing streak stats, firewall rules, network packets, IP addresses, or personal data.\n" +
               "• Zero Trackers or Cookies: There are no advertising SDKs, analytics trackers, crash-reporting telemetry, background refresh workers, or tracking cookies.\n" +
               "• Data Controller Status (EU/EEA/UK GDPR & International): Because MRM-24 collects and stores zero personal data on any server, MRM-24 does not act as a central data controller processing your data.",
         )
@@ -208,20 +208,21 @@ fun TermsConsentScreen(
         )
 
         LegalSectionCard(
-          title = "4. Local Net Guard Firewall, App Friction & Digital Wellbeing Streaks",
+          title = "4. Local Net Guard Firewall, Daily App Time Limits & Wellbeing Streaks",
           body =
-            "• On-Device Packet Sink Only (Net Guard): DIM Net Guard uses Android's VpnService (BIND_VPN_SERVICE) solely to drop packets from apps you block on Wi-Fi or Mobile Data locally in memory—with zero remote VPN servers, zero packet payload inspection/logging, and zero IP masking. Android permits only one active VPN app at a time.\n" +
+            "• On-Device Packet Sink & Timed Auto-Unlock (Net Guard): DIM Net Guard uses Android's VpnService (BIND_VPN_SERVICE) solely to drop packets from apps you block on Wi-Fi or Mobile Data locally in memory—with zero remote VPN servers, zero packet payload inspection/logging, and zero IP masking. Per-app or bulk temporary block timers (`15m`–`24h` / custom `1–1440m`) store unlock timestamps locally and schedule wakeups via `AlarmManager.setAndAllowWhileIdle` while active so expired blocks unlock automatically in Doze without extra permissions. Android permits only one active VPN app at a time.\n" +
               "• Mandatory Self-Bypass: DIM automatically excludes its own package (com.dim.android) from Net Guard blocklists so BYOK dictation and Room Studio traffic bypass cleanly while Net Guard is active.\n" +
-              "• Mindful App-Launch Friction (Package Name Only): When enabled in Guard → App Friction, DIM's existing Accessibility service checks ONLY the active foreground window's `packageName` locally against your chosen distracting apps list—reading zero screen text, UI contents, notifications, or browsing history, with zero remote calls or background WorkManager tasks. Offline prompt lines live locally on-device unless you explicitly tap AI Refresh Deck.\n" +
-              "• Digital Wellbeing & Resist Streaks (Local Only): DIM records resisted vs. proceeded counts, resist streaks, per-app breakdowns, and rough time-reclaimed estimates solely on-device in local preferences (`dim_friction_wellbeing`), automatically rolling over every Monday (Weekly) or 1st of the month (Monthly) with a manual Reset option—using zero `PACKAGE_USAGE_STATS` permission and zero telemetry. Where present on your device, an optional button opens Android's built-in Digital Wellbeing settings.\n" +
-              "• Best-Effort Focus & Firewall Aid: App Friction and Wellbeing Streaks are self-directed focus tools (not medical/clinical tools, parental controls, MDM, or tamper-proof locks); firewall enforcement depends on Android OS/OEM battery policies.",
+              "• Mindful App-Launch Friction & Daily Time Limits (Local Only): When enabled in Guard → App Friction, DIM's Accessibility service checks ONLY the active foreground window's `packageName` locally against your chosen apps—reading zero screen text, UI contents, notifications, or browsing history, with zero background WorkManager tasks. You may keep 0m (always ask on open) or configure daily free minutes (`friction_app_daily_limits`, 1–720m/day) with automatic mid-session limit checks. Local session timing (`dim_daily_app_usage`) pauses immediately on screen-off (`ACTION_SCREEN_OFF`) and resets daily at midnight; if you optionally grant Usage Access (`PACKAGE_USAGE_STATS`), DIM queries Android's UsageEvents locally ONLY for your friction-selected apps for system-wide parity and never transmits usage logs off-device.\n" +
+              "• Digital Wellbeing & Resist Streaks (Local Only): DIM records resisted vs. proceeded counts, resist streaks, per-app breakdowns, and rough time-reclaimed estimates solely on-device (`dim_friction_wellbeing`), rolling over Weekly (Monday) or Monthly (1st of month) with a manual Reset option.\n" +
+              "• Best-Effort Focus & Firewall Aid: App Friction, Daily Time Limits, and Wellbeing Streaks are self-directed focus tools (not medical/clinical tools, parental controls, MDM, or tamper-proof locks); firewall enforcement depends on Android OS/OEM battery policies.",
         )
 
         LegalSectionCard(
           title = "5. Permissions & Multi-Party Recording Laws",
           body =
             "• Microphone (RECORD_AUDIO + FOREGROUND_SERVICE_MICROPHONE): Active strictly while you dictate or actively record in Room Studio.\n" +
-              "• Accessibility (BIND_ACCESSIBILITY_SERVICE): Inspects only non-password focused text fields (isPassword strictly ignored) for dictation and foreground `packageName` only for Mindful Friction; inserts via ACTION_SET_TEXT first (EXTRA_IS_SENSITIVE clipboard fallback restoring/clearing prior contents when needed; incognito IME skips history/clipboard). Display Over Other Apps (SYSTEM_ALERT_WINDOW) is optional.\n" +
+              "• Accessibility (BIND_ACCESSIBILITY_SERVICE): Inspects only non-password focused text fields (isPassword strictly ignored) for dictation and foreground `packageName` only for Mindful Friction & Daily Time Limits; inserts via ACTION_SET_TEXT first (EXTRA_IS_SENSITIVE clipboard fallback restoring/clearing prior contents when needed; incognito IME skips history/clipboard). Display Over Other Apps (SYSTEM_ALERT_WINDOW) is optional.\n" +
+              "• Optional Usage Access (PACKAGE_USAGE_STATS): Optional permission that stays unused unless granted; queried locally strictly for apps you select under Guard → App Friction to match exact daily system usage, falling back seamlessly to DIM's local Accessibility foreground timer when not granted.\n" +
               "• Net Guard & System Permissions: BIND_VPN_SERVICE + FOREGROUND_SERVICE_SPECIAL_USE + ACCESS_NETWORK_STATE power the local firewall; QUERY_ALL_PACKAGES displays installed apps locally for Net Guard, App Friction, and Overlay filters; RECEIVE_BOOT_COMPLETED resumes Net Guard on reboot only if enabled; REQUEST_IGNORE_BATTERY_OPTIMIZATIONS helps prevent OEM background kills; POST_NOTIFICATIONS displays required foreground service status.\n" +
               "• Lawful & All-Party Recording Consent: You MUST obtain explicit consent from every participant whenever required by local/state/national wiretapping, privacy, or workplace recording laws before recording conversations in Room Studio or enabling Speaker Diarization.",
         )
@@ -268,7 +269,7 @@ fun TermsConsentScreen(
               modifier = Modifier.size(18.dp),
             )
             Text(
-              text = "End of Terms, Privacy Policy & GNU GPL v3.0 Summary (DIM v1.0)",
+              text = "End of Terms, Privacy Policy & GNU GPL v3.0 Summary (DIM v2.0)",
               style = MaterialTheme.typography.labelMedium,
               color = MaterialTheme.colorScheme.onPrimaryContainer,
               fontWeight = FontWeight.SemiBold,
@@ -293,7 +294,7 @@ private fun ConsentHeroHeader() {
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
       StatusPill(
-        text = "DIM v1.0 • GNU GPL v3.0",
+        text = "DIM v2.0 • GNU GPL v3.0",
         accentColor = dim.accentGoldBright,
         containerColor = dim.warningContainer,
         borderColor = dim.warningBorder,
@@ -383,7 +384,7 @@ fun LegalInfoDialog(onDismiss: () -> Unit) {
           fontWeight = FontWeight.SemiBold,
         )
         Text(
-          text = "DIM v1.0 • com.dim.android • MRM-24",
+          text = "DIM v2.0 • com.dim.android • MRM-24",
           style = MaterialTheme.typography.labelMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -407,16 +408,16 @@ fun LegalInfoDialog(onDismiss: () -> Unit) {
           when (tab) {
             0 -> {
               Text(
-                "Terms & Conditions (DIM v1.0)",
+                "Terms & Conditions (DIM v2.0)",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
               )
               Text(
                 text =
-                  "1. Acceptance & Open Source: Using DIM v1.0 (com.dim.android) constitutes acceptance of these Terms, the Privacy Policy, and GNU GPL v3.0 (Copyright (c) 2026 MRM-24, repository: https://github.com/MRM-24/DIM).\n\n" +
+                  "1. Acceptance & Open Source: Using DIM v2.0 (com.dim.android) constitutes acceptance of these Terms, the Privacy Policy, and GNU GPL v3.0 (Copyright (c) 2026 MRM-24, repository: https://github.com/MRM-24/DIM). Installing v2.0 over v1.0 updates seamlessly in place while preserving local encrypted settings, keys, and data.\n\n" +
                     "2. BYOK API Billing & Key Responsibility: You provide your own Google Gemini, Groq, or OpenAI API keys. All token/audio charges, quotas, rate limits, and key security are solely your responsibility under your agreement with your chosen provider.\n\n" +
-                    "3. Local Net Guard, Mindful Friction & Digital Wellbeing Streaks: Net Guard uses Android's VpnService locally as an on-device packet sink (no remote VPN server, no IP masking; only one active VPN slot per device). Mindful App-Launch Friction checks only the active foreground app packageName locally via Accessibility, and Digital Wellbeing & Resist Streaks store local counters (`dim_friction_wellbeing`) with Weekly/Monthly auto-resets as a self-directed focus tool (rough time-saved estimates; not medical advice or a tamper-proof lock). DIM excludes itself from Net Guard blocklists so BYOK dictation and Room Studio bypass cleanly.\n\n" +
+                    "3. Local Net Guard Timed Auto-Unlock, Daily Time Limits & Wellbeing Streaks: Net Guard uses Android's VpnService locally as an on-device packet sink (no remote VPN server, no IP masking; only one active VPN slot per device), with per-app/bulk auto-unlock timers stored locally and scheduled via `AlarmManager.setAndAllowWhileIdle` while active (requiring zero extra permissions). Mindful App-Launch Friction checks only foreground `packageName` locally via Accessibility; Daily App Time Limits enforce user-configured daily allowances (`Always 0m` or `1–720m/day`) via local foreground timer (`dim_daily_app_usage`, paused on `ACTION_SCREEN_OFF`, reset at midnight) or optional Usage Access (`PACKAGE_USAGE_STATS`) queried strictly on-device for selected apps; Digital Wellbeing & Resist Streaks (`dim_friction_wellbeing`) auto-reset Weekly/Monthly as self-directed focus tools (not medical advice or tamper-proof locks). DIM excludes itself from Net Guard blocklists.\n\n" +
                     "4. Multi-Party Recording & International Laws: Users worldwide must obtain explicit all-party/two-party consent before recording conversations in Room Studio or using Speaker Diarization wherever required by law, comply with telecom/privacy/cyber laws, and follow third-party app rules.\n\n" +
                     "5. Anti-Cheat & Game Overlay Risk Warning: Competitive games (PUBG Mobile, BGMI, CODM, Free Fire) may flag overlays or Accessibility services. Exclude all games via Settings → Per-App Overlay Filter → Exclude All Detected Games before playing. MRM-24 is not liable for third-party account penalties.\n\n" +
                     "6. Age Eligibility: 16+ in EEA/UK (or parental consent where permitted); 13+ elsewhere (subject to local law and API provider terms).\n\n" +
@@ -427,7 +428,7 @@ fun LegalInfoDialog(onDismiss: () -> Unit) {
             }
             1 -> {
               Text(
-                "Privacy Policy (DIM v1.0)",
+                "Privacy Policy (DIM v2.0)",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
@@ -437,9 +438,9 @@ fun LegalInfoDialog(onDismiss: () -> Unit) {
                   "• Zero Backend, Zero Remote VPN, Zero Telemetry: MRM-24 operates no servers, stores no recordings/logs/personal data, inspects zero firewall packets, runs no analytics, ads, or background refresh workers, uses no cookies, and does not act as a central data controller.\n\n" +
                     "• Direct BYOK Processing (GDPR & International): Audio and optional custom vocabulary/prompts/triggers are sent directly from your device over TLS-encrypted HTTPS/WSS (cleartextTrafficPermitted=false) only to your chosen provider (generativelanguage.googleapis.com, api.groq.com, or api.openai.com) using your own API key.\n\n" +
                     "• Room Studio Audio & Temp File Cleanup: Local room recordings are stored as .m4a files on-device with AES-256-GCM encrypted metadata (`recordings_meta`). Gemini recordings over 4 MB uploaded to the Files API are deleted immediately in a `finally` cleanup block after transcription.\n\n" +
-                    "• Local VpnService Packet Sink, Mindful Friction & Digital Wellbeing Streaks: Net Guard drops blocked apps in memory using local firewall rules and excludes `com.dim.android`. Mindful App Friction evaluates ONLY foreground `event.packageName` locally via Accessibility (zero screen text inspection, zero network requests unless you manually tap AI Refresh Deck). Digital Wellbeing & Resist Streaks persist attempt/resisted/streak counters locally in `dim_friction_wellbeing` with automatic Weekly (Monday) or Monthly (1st-of-month) resets and zero `PACKAGE_USAGE_STATS` permission.\n\n" +
+                    "• Local VpnService Packet Sink, Timed Auto-Unlock & Daily Time Limits: Net Guard drops blocked apps in memory using local firewall rules (`wifi_unlock_at_json` / `mobile_unlock_at_json` for timed auto-unlocks scheduled via `AlarmManager.setAndAllowWhileIdle`) and excludes `com.dim.android`. Mindful App Friction evaluates ONLY foreground `event.packageName` locally via Accessibility (zero screen text inspection, zero network requests unless you manually tap AI Refresh Deck). Daily App Time Limits persist local foreground time in `dim_daily_app_usage` (paused on `ACTION_SCREEN_OFF`, reset at midnight); if optional Usage Access (`PACKAGE_USAGE_STATS`) is granted, DIM queries system usage events strictly locally ONLY for your friction-selected apps. Resist Streaks persist locally in `dim_friction_wellbeing` with automatic Weekly (Monday) or Monthly (1st-of-month) resets.\n\n" +
                     "• On-Device Security Controls: API keys, dictation history (`dictation_history.db`), and Room Studio metadata are encrypted via Android Keystore (AES-256-GCM); FLAG_SECURE blocks screenshots on the API key dialog; sensitive internal services are unexported; error messages strip API keys/URLs; anti-tapjacking touch filtering is active; and cloud/ADB backups are disabled (allowBackup=false).\n\n" +
-                    "• Permissions Boundaries: Microphone (`RECORD_AUDIO`) runs only while dictating or recording in Room Studio. Accessibility inspects only non-password focused text fields (`isPassword` ignored) and foreground `packageName`, inserting via `ACTION_SET_TEXT` first (`EXTRA_IS_SENSITIVE` clipboard fallback when needed; incognito IME skips history/clipboard). `QUERY_ALL_PACKAGES` populates Net Guard, App Friction, and Overlay app lists locally; `RECEIVE_BOOT_COMPLETED` resumes Net Guard on reboot only if enabled.\n\n" +
+                    "• Permissions Boundaries: Microphone (`RECORD_AUDIO`) runs only while dictating or recording in Room Studio. Accessibility inspects only non-password focused text fields (`isPassword` ignored) and foreground `packageName`, inserting via `ACTION_SET_TEXT` first (`EXTRA_IS_SENSITIVE` clipboard fallback when needed; incognito IME skips history/clipboard). Optional `PACKAGE_USAGE_STATS` stays unused unless enabled and applies only to friction-selected apps. `QUERY_ALL_PACKAGES` populates Net Guard, App Friction, and Overlay app lists locally; `RECEIVE_BOOT_COMPLETED` resumes Net Guard on reboot only if enabled.\n\n" +
                     "• Your Rights & Retention Controls: Choose Don't Save, 24 Hours, 7 Days, or Forever retention; delete individual notes/recordings or clear all history; reset firewall rules, voice triggers, or API keys anytime; revoke permissions; or uninstall to wipe all local data and Keystore keys.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -454,7 +455,7 @@ fun LegalInfoDialog(onDismiss: () -> Unit) {
               )
               Text(
                 text =
-                  "DIM v1.0 (com.dim.android)\n" +
+                  "DIM v2.0 (com.dim.android)\n" +
                     "Copyright (c) 2026 MRM-24\n" +
                     "Repository: https://github.com/MRM-24/DIM\n\n" +
                     "This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.\n\n" +

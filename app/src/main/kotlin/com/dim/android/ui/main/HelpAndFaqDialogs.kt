@@ -168,6 +168,12 @@ private val FAQ_ITEMS =
     ),
     FaqItem(
       category = "Net Guard",
+      question = "How does Net Guard Timed Auto-Unlock work?",
+      answer =
+        "Tap any app row in Guard → Net Firewall (or choose 'Set Timer on Blocked Apps' from the top menu) to apply a temporary Wi-Fi, Mobile Data, or combined block (`15m`, `30m`, `1h`–`24h`, or custom `1–1440m`, or permanent `Always`). Unlock timestamps stay locally in DataStore, and while Net Guard is active, `AlarmManager.setAndAllowWhileIdle` wakes it cleanly even in Doze so expired blocks unlock automatically without needing extra permissions.",
+    ),
+    FaqItem(
+      category = "Net Guard",
       question = "Why can't another VPN run at the same time as DIM Net Guard?",
       answer =
         "Android OS permits only one active VpnService app at a time. Turning on DIM Net Guard disconnects any other VPN app, and starting another VPN app automatically pauses DIM Net Guard.",
@@ -241,9 +247,9 @@ private val FAQ_ITEMS =
     ),
     FaqItem(
       category = "App Friction & Wellbeing",
-      question = "How do Mindful App-Launch Friction and Digital Wellbeing Resist Streaks work?",
+      question = "How do Daily App Time Limits, Mindful Friction, Usage Access, and Resist Streaks work?",
       answer =
-        "Under Guard → App Friction, select distracting apps such as social media or video feeds. When Text-Box Detector (Accessibility) is ON, DIM checks only the foreground package name locally on-device—never reading screen text or content, with zero background network workers—and displays a sarcastic full-screen countdown with your live Resist Streak badge before letting you continue or return Home. DIM persists attempts, resisted count, current/best streaks, and per-app breakdowns locally (`dim_friction_wellbeing`), resets automatically Weekly (Monday) or Monthly (1st of month), requires zero `PACKAGE_USAGE_STATS` permission, and links to your phone's Digital Wellbeing settings when available.",
+        "Under Guard → App Friction, select distracting apps such as social media or video feeds. You can keep 0m (Always ask on every launch) or set per-app / bulk Daily Time Limits (e.g., 15m, 30m, 1h, up to 720m/day) before pause screens appear—including mid-session alerts if you hit your limit while inside the app. By default DIM tracks foreground time locally (`dim_daily_app_usage`, paused immediately on screen-off and reset at midnight). Optionally granting Usage Access (`PACKAGE_USAGE_STATS`) queries OS daily usage locally ONLY for your friction-selected apps with zero off-device sharing. Resist Streaks (`dim_friction_wellbeing`) auto-reset Weekly (Monday) or Monthly (1st of month).",
     ),
     FaqItem(
       category = "Privacy & Terms",
