@@ -54,8 +54,8 @@ import com.dim.android.ui.theme.GoldenEggAmber
 import com.dim.android.ui.theme.GoldenEggBright
 import com.dim.android.ui.theme.dimColors
 
-private const val SEGMENT_NET_FIREWALL = 0
-private const val SEGMENT_APP_FRICTION = 1
+internal const val SEGMENT_NET_FIREWALL = 0
+internal const val SEGMENT_APP_FRICTION = 1
 
 @Composable
 fun GuardHubTab(
@@ -102,8 +102,9 @@ fun GuardHubTab(
     onOpenAccessibilitySettings: () -> Unit,
     onOpenUsageAccessSettings: () -> Unit,
     onShowMessage: (String) -> Unit,
+    initialSegment: Int = SEGMENT_NET_FIREWALL,
 ) {
-    var selectedSegment by rememberSaveable { mutableIntStateOf(SEGMENT_NET_FIREWALL) }
+    var selectedSegment by rememberSaveable(initialSegment) { mutableIntStateOf(initialSegment) }
     val layoutDirection = LocalLayoutDirection.current
     val startPad = contentPadding.calculateStartPadding(layoutDirection)
     val endPad = contentPadding.calculateEndPadding(layoutDirection)

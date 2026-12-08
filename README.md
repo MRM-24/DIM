@@ -1,10 +1,65 @@
-# DIM
-
-> **Version 2.0** (`com.dim.android`, `versionCode = 2`) · Open-Source Android **AI Voice Dictation**, **Diarized Room Studio**, **Local No-Root Net Guard Firewall**, and **Mindful App Friction & Daily Time Limits** by **MRM-24**
+<div align="center">
+  <img src="app/src/main/res/drawable-nodpi/brand_logo.png" width="96" alt="DIM Logo" />
+  <h1>DIM</h1>
+  <p>
+    <strong>Version 2.0</strong> (<code>com.dim.android</code>, <code>versionCode = 2</code>) ·
+    Open-Source Android <strong>AI Voice Dictation</strong>, <strong>Diarized Room Studio</strong>,
+    <strong>Local No-Root Net Guard Firewall</strong>, and
+    <strong>Mindful App Friction &amp; Daily Time Limits</strong> by <strong>MRM-24</strong>
+  </p>
+  <p>
+    <strong>Android 8.0+ (API 26–36)</strong> ·
+    <strong>Zero Telemetry</strong> ·
+    <strong>GPL-3.0</strong> ·
+    <a href="https://github.com/MRM-24/DIM">GitHub</a> ·
+    <a href="https://github.com/MRM-24/DIM/releases">Releases</a> ·
+    <a href="PRIVACY.md">Privacy Policy</a> ·
+    <a href="TERMS.md">Terms</a>
+  </p>
+</div>
 
 **DIM** is an open-source, privacy-first Android suite built with Kotlin, Jetpack Compose, and Material 3 (`minSdk 26`, `compileSdk 36`, `targetSdk 36`) inside a **5-tab obsidian-gold Glassmorphism UI** — delivering Bring-Your-Own-Key (BYOK) AI voice dictation, Voice Keyboard, Floating Mic Bubble, Voice Triggers, an inbuilt `.m4a` Room Recorder with multi-speaker diarization and time-synced playback, a local no-root per-app VPN firewall, and selective Mindful App Friction with Daily App Time Limits and local Digital Wellbeing & Resist Streaks.
 
-- **Official Repository & Releases:** [github.com/MRM-24/DIM](https://github.com/MRM-24/DIM) · [Releases](https://github.com/MRM-24/DIM/releases)
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/01-dictate-home.png" width="240" alt="DIM Dictate Home Screen" /><br />
+      <strong>Dictate</strong><br />
+      <sub>BYOK Quick Mic Test, Diarize toggle, Setup chips &amp; Encrypted History</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/02-room-recorder.png" width="240" alt="DIM Room Recorder Studio" /><br />
+      <strong>Record / Studio</strong><br />
+      <sub>Live <code>.m4a</code> Room Recorder with waveform, Pause/Resume &amp; Moment Bookmarks</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/03-synced-lyrics-player.png" width="240" alt="DIM Synced Lyrics Player" /><br />
+      <strong>Synced Lyrics Player</strong><br />
+      <sub>Multi-speaker diarized cues with <code>-10s</code>/<code>+10s</code> scrub, Speaker Rename &amp; <code>.txt</code>/<code>.srt</code>/<code>.md</code> export</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/04-net-guard-firewall.png" width="240" alt="DIM Guard Net Firewall" /><br />
+      <strong>Guard · Net Firewall</strong><br />
+      <sub>Per-app Wi-Fi / Mobile Data rules &amp; Timed Auto-Unlock countdowns</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/05-app-friction-wellbeing.png" width="240" alt="DIM Guard App Friction and Digital Wellbeing" /><br />
+      <strong>Guard · App Friction &amp; Wellbeing</strong><br />
+      <sub>Weekly/Monthly Resist Streaks, Focus Rate, Time Reclaimed &amp; Daily App Time Limits</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/06-voice-triggers.png" width="240" alt="DIM Library Voice Triggers and Directives" /><br />
+      <strong>Library · Voice Triggers</strong><br />
+      <sub>Offline Text Snippets &amp; Custom AI Prompt Directives</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 

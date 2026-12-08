@@ -95,8 +95,9 @@ fun LibraryTab(
   onRemoveVoiceTrigger: (String) -> Unit,
   onDraftInstructionWithAi: (String, (String) -> Unit, (String) -> Unit) -> Unit,
   onShowMessage: (String) -> Unit,
+  initialSegment: Int = LIB_SEGMENT_DICTIONARY,
 ) {
-  var selectedSegment by rememberSaveable { mutableIntStateOf(LIB_SEGMENT_DICTIONARY) }
+  var selectedSegment by rememberSaveable(initialSegment) { mutableIntStateOf(initialSegment) }
   val layoutDirection = LocalLayoutDirection.current
   val startPad = contentPadding.calculateStartPadding(layoutDirection)
   val endPad = contentPadding.calculateEndPadding(layoutDirection)

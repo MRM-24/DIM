@@ -343,7 +343,7 @@ fun StudioTab(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StudioHomeListView(
+internal fun StudioHomeListView(
   recorderState: RoomRecorderState,
   sessions: List<RecordingSession>,
   settings: DictationSettings,
@@ -1001,7 +1001,7 @@ private fun RecordingSessionCard(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SyncedLyricsPlayerView(
+internal fun SyncedLyricsPlayerView(
   session: RecordingSession,
   playbackState: RoomPlaybackState,
   autoScroll: Boolean,

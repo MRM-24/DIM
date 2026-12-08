@@ -1263,25 +1263,27 @@ private fun formatMinutesSaved(minutes: Int): String {
 }
 
 private fun resolveDigitalWellbeingIntent(context: Context): Intent? {
-    val pm = context.packageManager
+    val pm = runCatching { context.packageManager }.getOrNull() ?: return null
     val settingsIntent = Intent(ACTION_DIGITAL_WELLBEING_SETTINGS)
     if (canResolveWellbeingActivity(pm, settingsIntent)) {
         return settingsIntent
     }
-    return pm.getLaunchIntentForPackage(PACKAGE_GOOGLE_WELLBEING)
+    return runCatching { pm.getLaunchIntentForPackage(PACKAGE_GOOGLE_WELLBEING) }.getOrNull()
 }
 
 private fun canResolveWellbeingActivity(pm: PackageManager, intent: Intent): Boolean {
-    val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        pm.resolveActivity(
-            intent,
-            PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
-        )
-    } else {
-        @Suppress("DEPRECATION")
-        pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-    }
-    return resolved != null
+    return runCatching {
+        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.resolveActivity(
+                intent,
+                PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong())
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        }
+        resolved != null
+    }.getOrDefault(false)
 }
 
 @Composable
