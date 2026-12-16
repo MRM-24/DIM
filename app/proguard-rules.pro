@@ -6,6 +6,14 @@
 -keep class com.dim.android.firewall.receiver.** { *; }
 -keep class com.dim.android.studio.service.** { *; }
 -keep class com.dim.android.studio.model.** { *; }
+-keep class com.dim.android.market.model.** { *; }
+-keep class com.dim.android.notes.model.** { *; }
+-keep class com.dim.android.news.model.** { *; }
+-keep class com.dim.android.radar.model.** { *; }
+-keep class com.dim.android.freebies.model.** { *; }
+-keep class com.dim.android.backup.** { *; }
+-keep class com.dim.android.expense.** { *; }
+-keep class com.dim.android.handsfree.** { *; }
 
 # Keep @Serializable data classes, serializers, and companions intact under R8
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod

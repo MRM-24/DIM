@@ -35,11 +35,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -125,12 +128,12 @@ import kotlin.math.roundToLong
 
 private val SPEAKER_PALETTE =
   listOf(
-    GoldenEggBright,
+    Color(0xFFE5A100),
     GlassTertiary,
     GlassSecondary,
     Color(0xFFF472B6),
     Color(0xFFA78BFA),
-    EmeraldReadyDark,
+    Color(0xFF10B981),
   )
 
 @Composable
@@ -138,10 +141,12 @@ fun StudioTab(
   studioVm: StudioViewModel,
   settings: DictationSettings,
   micGranted: Boolean,
+  isGeneratingMinutes: Boolean = false,
   contentPadding: PaddingValues,
   onRequestMic: () -> Unit,
   onOpenApiKeyDialog: () -> Unit,
   onCopyText: (String) -> Unit,
+  onGenerateMeetingMinutes: (String, String) -> Unit = { _, _ -> },
   onShowMessage: (String) -> Unit,
 ) {
   val context = LocalContext.current
@@ -237,6 +242,15 @@ fun StudioTab(
       onCycleSpeed = studioVm::cyclePlaybackSpeed,
       onToggleAutoScroll = studioVm::toggleAutoScroll,
       onTapSegment = studioVm::seekToSegment,
+      isGeneratingMinutes = isGeneratingMinutes,
+      onGenerateMeetingMinutes = {
+        if (selectedSession.segments.isEmpty() && selectedSession.summary.isBlank()) {
+          onShowMessage("Transcribe recording first before generating minutes")
+        } else {
+          val text = studioVm.buildExportContent(selectedSession, ExportFormat.TXT)
+          onGenerateMeetingMinutes(selectedSession.title, text)
+        }
+      },
       onCopyTranscript = {
         if (selectedSession.segments.isEmpty() && selectedSession.summary.isBlank()) {
           onShowMessage("Transcribe recording before copying transcript")
@@ -272,6 +286,12 @@ fun StudioTab(
       },
     )
   } else {
+    val importAudioLauncher =
+      rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+          studioVm.importAudioFromUri(uri, onFeedback = onShowMessage)
+        }
+      }
     StudioHomeListView(
       recorderState = recorderState,
       sessions = sessions,
@@ -280,6 +300,7 @@ fun StudioTab(
       contentPadding = contentPadding,
       onRequestMic = onRequestMic,
       onStartRecording = { studioVm.startRecording() },
+      onImportAudio = { importAudioLauncher.launch(arrayOf("audio/*")) },
       onPauseRecording = studioVm::pauseRecording,
       onResumeRecording = studioVm::resumeRecording,
       onBookmarkMoment = studioVm::bookmarkMoment,
@@ -351,6 +372,7 @@ internal fun StudioHomeListView(
   contentPadding: PaddingValues,
   onRequestMic: () -> Unit,
   onStartRecording: () -> Unit,
+  onImportAudio: () -> Unit = {},
   onPauseRecording: () -> Unit,
   onResumeRecording: () -> Unit,
   onBookmarkMoment: () -> Unit,
@@ -375,6 +397,7 @@ internal fun StudioHomeListView(
         providerShortLabel = settings.provider.shortLabel,
         onRequestMic = onRequestMic,
         onStartRecording = onStartRecording,
+        onImportAudio = onImportAudio,
         onPauseRecording = onPauseRecording,
         onResumeRecording = onResumeRecording,
         onBookmarkMoment = onBookmarkMoment,
@@ -397,19 +420,19 @@ internal fun StudioHomeListView(
             text = "Saved Recordings",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = GlassOnSurface,
+            color = MaterialTheme.colorScheme.onSurface,
           )
           StatusPill(
             text = "${sessions.size}",
-            accentColor = GlassOnSurfaceVariant,
-            containerColor = GlassSurfaceHighest.copy(alpha = 0.65f),
+            accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
             borderColor = dim.cardBorderSubtle,
           )
         }
         Text(
           text = "On-device .m4a",
           style = MaterialTheme.typography.labelSmall,
-          color = GlassOnSurfaceVariant,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     }
@@ -425,20 +448,20 @@ internal fun StudioHomeListView(
             Icon(
               imageVector = Icons.Rounded.Subtitles,
               contentDescription = null,
-              tint = GoldenEggAmber,
+              tint = MaterialTheme.colorScheme.primary,
               modifier = Modifier.size(28.dp),
             )
             Text(
               text = "No room recordings yet",
               style = MaterialTheme.typography.titleSmall,
               fontWeight = FontWeight.SemiBold,
-              color = GlassOnSurface,
+              color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
               text =
                 "Record a conversation or lecture above, then run BYOK speaker diarization for time-synced lyrics playback and .txt/.srt/.md export.",
               style = MaterialTheme.typography.bodySmall,
-              color = GlassOnSurfaceVariant,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
               textAlign = TextAlign.Center,
             )
           }
@@ -471,6 +494,7 @@ private fun RoomRecorderHeroCard(
   providerShortLabel: String,
   onRequestMic: () -> Unit,
   onStartRecording: () -> Unit,
+  onImportAudio: () -> Unit = {},
   onPauseRecording: () -> Unit,
   onResumeRecording: () -> Unit,
   onBookmarkMoment: () -> Unit,
@@ -483,7 +507,7 @@ private fun RoomRecorderHeroCard(
   val highlightColor =
     when {
       isRecording && isPaused -> dim.warningAmber
-      isRecording -> GoldenEggBright
+      isRecording -> MaterialTheme.dimColors.accentGoldBright
       else -> dim.accentGold
     }
 
@@ -514,7 +538,7 @@ private fun RoomRecorderHeroCard(
           Icon(
             imageVector = Icons.Rounded.GraphicEq,
             contentDescription = null,
-            tint = if (isRecording && !isPaused) EmeraldReadyDark else GoldenEggBright,
+            tint = if (isRecording && !isPaused) MaterialTheme.dimColors.readyGreen else MaterialTheme.dimColors.accentGoldBright,
             modifier = Modifier.size(22.dp),
           )
         }
@@ -524,7 +548,7 @@ private fun RoomRecorderHeroCard(
             text = "Room Recorder",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
-            color = GlassOnSurface,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -536,7 +560,7 @@ private fun RoomRecorderHeroCard(
                 else -> "44.1 kHz AAC · Local encrypted studio"
               },
             style = MaterialTheme.typography.bodySmall,
-            color = GlassOnSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -551,19 +575,19 @@ private fun RoomRecorderHeroCard(
         val pillAccent =
           when {
             isRecording && isPaused -> dim.warningAmber
-            isRecording -> CoralErrorDark
-            else -> EmeraldReadyDark
+            isRecording -> MaterialTheme.colorScheme.error
+            else -> MaterialTheme.dimColors.readyGreen
           }
         val pillContainer =
           when {
             isRecording && isPaused -> dim.warningContainer
-            isRecording -> CoralErrorDark.copy(alpha = 0.18f)
+            isRecording -> MaterialTheme.colorScheme.error.copy(alpha = 0.18f)
             else -> dim.readyContainer
           }
         val pillBorder =
           when {
             isRecording && isPaused -> dim.warningBorder
-            isRecording -> CoralErrorDark.copy(alpha = 0.45f)
+            isRecording -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
             else -> dim.readyBorder
           }
 
@@ -582,7 +606,7 @@ private fun RoomRecorderHeroCard(
           Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0x88080B12))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -599,12 +623,12 @@ private fun RoomRecorderHeroCard(
                 fontWeight = FontWeight.Bold,
                 fontFeatureSettings = "tnum",
               ),
-            color = if (isRecording) GoldenEggBright else GlassOnSurface,
+            color = if (isRecording) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurface,
           )
           if (recorderState.bookmarks.isNotEmpty()) {
             StatusPill(
               text = "${recorderState.bookmarks.size} pin${if (recorderState.bookmarks.size == 1) "" else "s"}",
-              accentColor = GoldenEggBright,
+              accentColor = MaterialTheme.dimColors.accentGoldBright,
               containerColor = dim.warningContainer,
               borderColor = dim.warningBorder,
               icon = Icons.Rounded.Bookmark,
@@ -629,14 +653,14 @@ private fun RoomRecorderHeroCard(
                 modifier =
                   Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(GoldenEggAmber.copy(alpha = 0.16f))
-                    .border(1.dp, GoldenEggAmber.copy(alpha = 0.40f), RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.40f), RoundedCornerShape(10.dp))
                     .padding(horizontal = 8.dp, vertical = 3.dp),
               ) {
                 Text(
                   text = "Pin ${idx + 1} · ${TranscriptExporter.formatClock(ms)}",
                   style = MaterialTheme.typography.labelSmall,
-                  color = GoldenEggBright,
+                  color = MaterialTheme.dimColors.accentGoldBright,
                 )
               }
             }
@@ -655,7 +679,7 @@ private fun RoomRecorderHeroCard(
             shape = RoundedCornerShape(18.dp),
             colors =
               ButtonDefaults.buttonColors(
-                containerColor = GoldenEggAmber,
+                containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color(0xFF1D1300),
               ),
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
@@ -674,11 +698,30 @@ private fun RoomRecorderHeroCard(
               overflow = TextOverflow.Ellipsis,
             )
           }
+          OutlinedButton(
+            onClick = onImportAudio,
+            shape = RoundedCornerShape(18.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 11.dp),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.AudioFile,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+              text = "Import Pre-Recorded Audio for Diarization",
+              fontWeight = FontWeight.SemiBold,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
         }
         Text(
           text = "Saves locally first. Transcribe & diarize speakers anytime via $providerShortLabel (BYOK).",
           style = MaterialTheme.typography.labelSmall,
-          color = GlassOnSurfaceVariant,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       } else {
         FlowRow(
@@ -703,17 +746,17 @@ private fun RoomRecorderHeroCard(
           OutlinedButton(
             onClick = onBookmarkMoment,
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, GoldenEggAmber.copy(alpha = 0.48f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.48f)),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
           ) {
             Icon(
               imageVector = Icons.Rounded.BookmarkAdd,
               contentDescription = null,
-              tint = GoldenEggBright,
+              tint = MaterialTheme.dimColors.accentGoldBright,
               modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(5.dp))
-            Text("Pin", color = GoldenEggBright, maxLines = 1)
+            Text("Pin", color = MaterialTheme.dimColors.accentGoldBright, maxLines = 1)
           }
 
           Button(
@@ -721,7 +764,7 @@ private fun RoomRecorderHeroCard(
             shape = RoundedCornerShape(16.dp),
             colors =
               ButtonDefaults.buttonColors(
-                containerColor = EmeraldReadyDark,
+                containerColor = MaterialTheme.dimColors.readyGreen,
                 contentColor = Color(0xFF042218),
               ),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -742,7 +785,7 @@ private fun RoomRecorderHeroCard(
             Icon(
               imageVector = Icons.Rounded.Close,
               contentDescription = "Discard recording",
-              tint = GlassOnSurfaceVariant,
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
         }
@@ -766,6 +809,10 @@ private fun LiveWaveformBars(
       label = "studio_live_amp",
     )
 
+  val waveInactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+  val wavePausedColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+  val waveHotColor = MaterialTheme.dimColors.accentGoldBright
+  val waveActiveColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.78f)
   Canvas(modifier = Modifier.fillMaxWidth().height(42.dp)) {
     val totalGap = (barCount - 1) * 3.dp.toPx()
     val barWidth = ((size.width - totalGap) / barCount).coerceAtLeast(2.dp.toPx())
@@ -793,10 +840,10 @@ private fun LiveWaveformBars(
       val y = centerY - barHeight / 2f
       val color =
         when {
-          !isRecording -> GlassOnSurfaceVariant.copy(alpha = 0.25f)
-          isPaused -> GoldenEggAmber.copy(alpha = 0.42f)
-          i >= barCount - 4 -> GoldenEggBright
-          else -> GoldenEggAmber.copy(alpha = 0.78f)
+          !isRecording -> waveInactiveColor
+          isPaused -> wavePausedColor
+          i >= barCount - 4 -> waveHotColor
+          else -> waveActiveColor
         }
       drawRoundRect(
         color = color,
@@ -849,7 +896,7 @@ private fun RecordingSessionCard(
               text = session.title,
               style = MaterialTheme.typography.titleSmall,
               fontWeight = FontWeight.Bold,
-              color = GlassOnSurface,
+              color = MaterialTheme.colorScheme.onSurface,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
               modifier = Modifier.weight(1f, fill = false),
@@ -861,7 +908,7 @@ private fun RecordingSessionCard(
               Icon(
                 imageVector = Icons.Rounded.Edit,
                 contentDescription = "Rename recording",
-                tint = GlassOnSurfaceVariant,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(14.dp),
               )
             }
@@ -880,7 +927,7 @@ private fun RecordingSessionCard(
                 }
               },
             style = MaterialTheme.typography.labelSmall,
-            color = GlassOnSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -889,13 +936,13 @@ private fun RecordingSessionCard(
         val (statusText, statusAccent, statusContainer, statusBorder) =
           when (session.status) {
             RecordingStatus.READY ->
-              Quad("Audio", GlassOnSurfaceVariant, GlassSurfaceHighest.copy(alpha = 0.7f), dim.cardBorderSubtle)
+              Quad("Audio", MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f), dim.cardBorderSubtle)
             RecordingStatus.TRANSCRIBING ->
-              Quad("Diarizing", GoldenEggBright, dim.warningContainer, dim.warningBorder)
+              Quad("Diarizing", MaterialTheme.dimColors.accentGoldBright, dim.warningContainer, dim.warningBorder)
             RecordingStatus.TRANSCRIBED ->
-              Quad("Synced", EmeraldReadyDark, dim.readyContainer, dim.readyBorder)
+              Quad("Synced", MaterialTheme.dimColors.readyGreen, dim.readyContainer, dim.readyBorder)
             RecordingStatus.ERROR ->
-              Quad("Error", CoralErrorDark, CoralErrorDark.copy(alpha = 0.16f), CoralErrorDark.copy(alpha = 0.45f))
+              Quad("Error", MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.error.copy(alpha = 0.16f), MaterialTheme.colorScheme.error.copy(alpha = 0.45f))
           }
         StatusPill(
           text = statusText,
@@ -910,7 +957,7 @@ private fun RecordingSessionCard(
         Text(
           text = session.summary,
           style = MaterialTheme.typography.bodySmall,
-          color = GlassOnSurfaceVariant,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
@@ -918,7 +965,7 @@ private fun RecordingSessionCard(
         Text(
           text = session.errorMessage,
           style = MaterialTheme.typography.bodySmall,
-          color = CoralErrorDark,
+          color = MaterialTheme.colorScheme.error,
           maxLines = 2,
           overflow = TextOverflow.Ellipsis,
         )
@@ -936,9 +983,9 @@ private fun RecordingSessionCard(
           colors =
             ButtonDefaults.buttonColors(
               containerColor =
-                if (isTranscribed) GlassSurfaceHighest else GoldenEggAmber,
+                if (isTranscribed) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.primary,
               contentColor =
-                if (isTranscribed) GlassOnSurface else Color(0xFF1D1300),
+                if (isTranscribed) MaterialTheme.colorScheme.onSurface else Color(0xFF1D1300),
             ),
           contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         ) {
@@ -946,13 +993,13 @@ private fun RecordingSessionCard(
             CircularProgressIndicator(
               modifier = Modifier.size(14.dp),
               strokeWidth = 2.dp,
-              color = GoldenEggBright,
+              color = MaterialTheme.dimColors.accentGoldBright,
             )
             Spacer(Modifier.width(6.dp))
             Text("Diarizing ($providerShortLabel)...", maxLines = 1)
           } else {
             Icon(
-              imageVector = Icons.Rounded.AutoAwesome,
+              imageVector = Icons.Rounded.GraphicEq,
               contentDescription = null,
               modifier = Modifier.size(16.dp),
             )
@@ -991,7 +1038,7 @@ private fun RecordingSessionCard(
           Icon(
             imageVector = Icons.Rounded.DeleteOutline,
             contentDescription = "Delete recording",
-            tint = GlassOnSurfaceVariant,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
@@ -1020,6 +1067,8 @@ internal fun SyncedLyricsPlayerView(
   onCycleSpeed: () -> Unit,
   onToggleAutoScroll: () -> Unit,
   onTapSegment: (TranscriptSegment) -> Unit,
+  isGeneratingMinutes: Boolean = false,
+  onGenerateMeetingMinutes: () -> Unit = {},
   onCopyTranscript: () -> Unit,
   onShareFormat: (ExportFormat) -> Unit,
   onSaveFormat: (ExportFormat) -> Unit,
@@ -1061,7 +1110,7 @@ internal fun SyncedLyricsPlayerView(
             Icon(
               imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
               contentDescription = "Back to recordings",
-              tint = GlassOnSurface,
+              tint = MaterialTheme.colorScheme.onSurface,
             )
           }
 
@@ -1074,7 +1123,7 @@ internal fun SyncedLyricsPlayerView(
               text = session.title,
               style = MaterialTheme.typography.titleMedium,
               fontWeight = FontWeight.Bold,
-              color = GlassOnSurface,
+              color = MaterialTheme.colorScheme.onSurface,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
               modifier = Modifier.weight(1f, fill = false),
@@ -1082,7 +1131,7 @@ internal fun SyncedLyricsPlayerView(
             Icon(
               imageVector = Icons.Rounded.Edit,
               contentDescription = "Edit title",
-              tint = GoldenEggBright,
+              tint = MaterialTheme.dimColors.accentGoldBright,
               modifier = Modifier.size(15.dp),
             )
           }
@@ -1094,7 +1143,7 @@ internal fun SyncedLyricsPlayerView(
             Icon(
               imageVector = Icons.Rounded.BookmarkAdd,
               contentDescription = "Pin current timestamp",
-              tint = GoldenEggBright,
+              tint = MaterialTheme.dimColors.accentGoldBright,
               modifier = Modifier.size(18.dp),
             )
           }
@@ -1115,13 +1164,13 @@ internal fun SyncedLyricsPlayerView(
                 text = "Summary",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = GoldenEggBright,
+                color = MaterialTheme.dimColors.accentGoldBright,
               )
               Icon(
                 imageVector =
                   if (summaryExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                 contentDescription = null,
-                tint = GoldenEggBright,
+                tint = MaterialTheme.dimColors.accentGoldBright,
                 modifier = Modifier.size(14.dp),
               )
             }
@@ -1148,12 +1197,12 @@ internal fun SyncedLyricsPlayerView(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
               ) {
-                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(color))
+                Box(modifier = Modifier.width(3.dp).height(11.dp).clip(RoundedCornerShape(2.dp)).background(color))
                 Text(
                   text = label,
                   style = MaterialTheme.typography.labelSmall,
                   fontWeight = FontWeight.SemiBold,
-                  color = GlassOnSurface,
+                  color = MaterialTheme.colorScheme.onSurface,
                   maxLines = 1,
                 )
                 Icon(
@@ -1173,7 +1222,7 @@ internal fun SyncedLyricsPlayerView(
               Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0x70080B12))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(12.dp))
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1182,12 +1231,12 @@ internal fun SyncedLyricsPlayerView(
               text = "AI Summary",
               style = MaterialTheme.typography.labelSmall,
               fontWeight = FontWeight.Bold,
-              color = GoldenEggBright,
+              color = MaterialTheme.dimColors.accentGoldBright,
             )
             Text(
               text = session.summary,
               style = MaterialTheme.typography.bodySmall,
-              color = GlassOnSurface,
+              color = MaterialTheme.colorScheme.onSurface,
             )
           }
         }
@@ -1203,8 +1252,8 @@ internal fun SyncedLyricsPlayerView(
                 modifier =
                   Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(GlassSurfaceHighest.copy(alpha = 0.72f))
-                    .border(1.dp, GoldenEggAmber.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
                     .clickable { onSeekTo(pinMs) }
                     .padding(horizontal = 8.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1213,13 +1262,13 @@ internal fun SyncedLyricsPlayerView(
                 Icon(
                   imageVector = Icons.Rounded.Bookmark,
                   contentDescription = null,
-                  tint = GoldenEggBright,
+                  tint = MaterialTheme.dimColors.accentGoldBright,
                   modifier = Modifier.size(12.dp),
                 )
                 Text(
                   text = "Pin ${idx + 1} · ${TranscriptExporter.formatClock(pinMs)}",
                   style = MaterialTheme.typography.labelSmall,
-                  color = GoldenEggBright,
+                  color = MaterialTheme.dimColors.accentGoldBright,
                 )
               }
             }
@@ -1242,14 +1291,14 @@ internal fun SyncedLyricsPlayerView(
           ) {
             if (session.status == RecordingStatus.TRANSCRIBING) {
               CircularProgressIndicator(
-                color = GoldenEggAmber,
+                color = MaterialTheme.colorScheme.primary,
                 strokeWidth = 2.5.dp,
                 modifier = Modifier.size(30.dp),
               )
               Text(
                 text = "Transcribing & diarizing with ${settings.provider.shortLabel}...",
                 style = MaterialTheme.typography.bodyMedium,
-                color = GlassOnSurface,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
               )
             } else {
@@ -1262,8 +1311,8 @@ internal fun SyncedLyricsPlayerView(
                   },
                 style = MaterialTheme.typography.bodySmall,
                 color =
-                  if (session.status == RecordingStatus.ERROR) CoralErrorDark
-                  else GlassOnSurfaceVariant,
+                  if (session.status == RecordingStatus.ERROR) MaterialTheme.colorScheme.error
+                  else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
               )
               Button(
@@ -1271,12 +1320,12 @@ internal fun SyncedLyricsPlayerView(
                 shape = RoundedCornerShape(16.dp),
                 colors =
                   ButtonDefaults.buttonColors(
-                    containerColor = GoldenEggAmber,
+                    containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = Color(0xFF1D1300),
                   ),
               ) {
                 Icon(
-                  imageVector = Icons.Rounded.AutoAwesome,
+                  imageVector = Icons.Rounded.GraphicEq,
                   contentDescription = null,
                   modifier = Modifier.size(17.dp),
                 )
@@ -1332,6 +1381,8 @@ internal fun SyncedLyricsPlayerView(
       onSeekForward10 = onSeekForward10,
       onCycleSpeed = onCycleSpeed,
       onToggleAutoScroll = onToggleAutoScroll,
+      isGeneratingMinutes = isGeneratingMinutes,
+      onGenerateMeetingMinutes = onGenerateMeetingMinutes,
       onCopyTranscript = onCopyTranscript,
       onShareFormat = onShareFormat,
       onSaveFormat = onSaveFormat,
@@ -1372,8 +1423,9 @@ private fun SyncedTranscriptRow(
           Box(
             modifier =
               Modifier
-                .size(8.dp)
-                .clip(CircleShape)
+                .width(3.dp)
+                .height(12.dp)
+                .clip(RoundedCornerShape(2.dp))
                 .background(if (isActive) speakerColor else speakerColor.copy(alpha = 0.65f)),
           )
           Text(
@@ -1388,7 +1440,7 @@ private fun SyncedTranscriptRow(
             Icon(
               imageVector = Icons.Rounded.Bookmark,
               contentDescription = "Bookmarked moment",
-              tint = GoldenEggBright,
+              tint = MaterialTheme.dimColors.accentGoldBright,
               modifier = Modifier.size(13.dp),
             )
           }
@@ -1399,12 +1451,12 @@ private fun SyncedTranscriptRow(
             Modifier
               .clip(RoundedCornerShape(8.dp))
               .background(
-                if (isActive) GoldenEggAmber.copy(alpha = 0.24f)
-                else GlassSurfaceHighest.copy(alpha = 0.6f),
+                if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
               )
               .border(
                 width = 0.75.dp,
-                color = if (isActive) GoldenEggBright.copy(alpha = 0.55f) else dim.cardBorderSubtle,
+                color = if (isActive) MaterialTheme.dimColors.accentGoldBright.copy(alpha = 0.55f) else dim.cardBorderSubtle,
                 shape = RoundedCornerShape(8.dp),
               )
               .padding(horizontal = 7.dp, vertical = 2.dp),
@@ -1412,7 +1464,7 @@ private fun SyncedTranscriptRow(
           Text(
             text = TranscriptExporter.formatClock(segment.startMs),
             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-            color = if (isActive) GoldenEggBright else GlassOnSurfaceVariant,
+            color = if (isActive) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
       }
@@ -1434,9 +1486,9 @@ private fun SyncedTranscriptRow(
           },
         color =
           when {
-            isActive -> GlassOnSurface
-            isPast -> GlassOnSurfaceVariant.copy(alpha = 0.58f)
-            else -> GlassOnSurfaceVariant.copy(alpha = 0.76f)
+            isActive -> MaterialTheme.colorScheme.onSurface
+            isPast -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.58f)
+            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f)
           },
       )
     }
@@ -1454,6 +1506,8 @@ private fun PlayerDeckAndExportCard(
   onSeekForward10: () -> Unit,
   onCycleSpeed: () -> Unit,
   onToggleAutoScroll: () -> Unit,
+  isGeneratingMinutes: Boolean = false,
+  onGenerateMeetingMinutes: () -> Unit = {},
   onCopyTranscript: () -> Unit,
   onShareFormat: (ExportFormat) -> Unit,
   onSaveFormat: (ExportFormat) -> Unit,
@@ -1473,7 +1527,7 @@ private fun PlayerDeckAndExportCard(
   GlassCard(
     cornerRadius = 20.dp,
     highlighted = playbackState.isPlaying,
-    highlightColor = GoldenEggAmber,
+    highlightColor = MaterialTheme.colorScheme.primary,
     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1481,7 +1535,7 @@ private fun PlayerDeckAndExportCard(
         Text(
           text = playbackState.errorMessage,
           style = MaterialTheme.typography.labelSmall,
-          color = CoralErrorDark,
+          color = MaterialTheme.colorScheme.error,
         )
       }
 
@@ -1499,9 +1553,9 @@ private fun PlayerDeckAndExportCard(
         valueRange = 0f..totalDurationMs.toFloat(),
         colors =
           SliderDefaults.colors(
-            thumbColor = GoldenEggBright,
-            activeTrackColor = GoldenEggAmber,
-            inactiveTrackColor = GlassSurfaceHighest,
+            thumbColor = MaterialTheme.dimColors.accentGoldBright,
+            activeTrackColor = MaterialTheme.colorScheme.primary,
+            inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
           ),
         modifier = Modifier.fillMaxWidth().height(26.dp),
       )
@@ -1513,12 +1567,12 @@ private fun PlayerDeckAndExportCard(
         Text(
           text = TranscriptExporter.formatClock(sliderPos.roundToLong()),
           style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-          color = GoldenEggBright,
+          color = MaterialTheme.dimColors.accentGoldBright,
         )
         Text(
           text = TranscriptExporter.formatClock(totalDurationMs),
           style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-          color = GlassOnSurfaceVariant,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
 
@@ -1539,7 +1593,7 @@ private fun PlayerDeckAndExportCard(
           modifier =
             Modifier
               .clip(RoundedCornerShape(12.dp))
-              .background(GlassSurfaceHighest.copy(alpha = 0.78f))
+              .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f))
               .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(12.dp))
               .clickable(onClick = onCycleSpeed)
               .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -1548,7 +1602,7 @@ private fun PlayerDeckAndExportCard(
             text = speedText,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = GoldenEggBright,
+            color = MaterialTheme.dimColors.accentGoldBright,
             maxLines = 1,
           )
         }
@@ -1564,7 +1618,7 @@ private fun PlayerDeckAndExportCard(
             Icon(
               imageVector = Icons.Rounded.Replay10,
               contentDescription = "Rewind 10 seconds",
-              tint = GlassOnSurface,
+              tint = MaterialTheme.colorScheme.onSurface,
               modifier = Modifier.size(26.dp),
             )
           }
@@ -1575,7 +1629,7 @@ private fun PlayerDeckAndExportCard(
                 .size(48.dp)
                 .clip(CircleShape)
                 .background(
-                  Brush.linearGradient(listOf(GoldenEggBright, GoldenEggAmber)),
+                  Brush.linearGradient(listOf(MaterialTheme.dimColors.accentGoldBright, MaterialTheme.colorScheme.primary)),
                 )
                 .clickable(onClick = onTogglePlayPause),
             contentAlignment = Alignment.Center,
@@ -1604,7 +1658,7 @@ private fun PlayerDeckAndExportCard(
             Icon(
               imageVector = Icons.Rounded.Forward10,
               contentDescription = "Forward 10 seconds",
-              tint = GlassOnSurface,
+              tint = MaterialTheme.colorScheme.onSurface,
               modifier = Modifier.size(26.dp),
             )
           }
@@ -1617,7 +1671,7 @@ private fun PlayerDeckAndExportCard(
               .clip(RoundedCornerShape(12.dp))
               .background(
                 if (autoScroll) dim.warningContainer
-                else GlassSurfaceHighest.copy(alpha = 0.65f),
+                else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
               )
               .border(
                 width = 1.dp,
@@ -1632,14 +1686,14 @@ private fun PlayerDeckAndExportCard(
           Icon(
             imageVector = Icons.Rounded.Sync,
             contentDescription = "Toggle auto-scroll sync",
-            tint = if (autoScroll) GoldenEggBright else GlassOnSurfaceVariant,
+            tint = if (autoScroll) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(15.dp),
           )
           Text(
             text = "Sync",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = if (autoScroll) GoldenEggBright else GlassOnSurfaceVariant,
+            color = if (autoScroll) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
           )
         }
@@ -1694,6 +1748,48 @@ private fun PlayerDeckAndExportCard(
           )
         }
       }
+      // One-Tap Meeting Minutes -> Notes
+      Row(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.dimColors.accentGold.copy(alpha = 0.16f))
+            .border(1.dp, MaterialTheme.dimColors.accentGold, RoundedCornerShape(12.dp))
+            .clickable(enabled = !isGeneratingMinutes) { onGenerateMeetingMinutes() }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        if (isGeneratingMinutes) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(16.dp),
+            strokeWidth = 2.dp,
+            color = MaterialTheme.dimColors.accentGoldBright,
+          )
+          Spacer(Modifier.width(8.dp))
+          Text(
+            text = "Generating Meeting Minutes...",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.dimColors.accentGoldBright,
+          )
+        } else {
+          Icon(
+            imageVector = Icons.Rounded.EditNote,
+            contentDescription = null,
+            tint = MaterialTheme.dimColors.accentGoldBright,
+            modifier = Modifier.size(18.dp),
+          )
+          Spacer(Modifier.width(8.dp))
+          Text(
+            text = "Meeting Minutes → Notes",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.dimColors.accentGoldBright,
+          )
+        }
+      }
     }
   }
 }
@@ -1710,7 +1806,7 @@ private fun ExportActionPill(
     modifier =
       modifier
         .clip(RoundedCornerShape(12.dp))
-        .background(GlassSurfaceHighest.copy(alpha = 0.65f))
+        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f))
         .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(12.dp))
         .clickable(onClick = onClick)
         .padding(horizontal = 8.dp, vertical = 7.dp),
@@ -1720,7 +1816,7 @@ private fun ExportActionPill(
     Icon(
       imageVector = icon,
       contentDescription = label,
-      tint = GoldenEggBright,
+      tint = MaterialTheme.dimColors.accentGoldBright,
       modifier = Modifier.size(15.dp),
     )
     Spacer(Modifier.width(5.dp))
@@ -1728,7 +1824,7 @@ private fun ExportActionPill(
       text = label,
       style = MaterialTheme.typography.labelSmall,
       fontWeight = FontWeight.SemiBold,
-      color = GlassOnSurface,
+      color = MaterialTheme.colorScheme.onSurface,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
@@ -1745,13 +1841,13 @@ private fun FormatDropdownMenu(
   DropdownMenu(
     expanded = expanded,
     onDismissRequest = onDismiss,
-    containerColor = GlassSurfaceHighest,
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     shape = RoundedCornerShape(16.dp),
     border = BorderStroke(1.dp, dim.cardBorderSubtle),
   ) {
     val itemColors =
       MenuDefaults.itemColors(
-        textColor = GlassOnSurface,
+        textColor = MaterialTheme.colorScheme.onSurface,
       )
     ExportFormat.entries.forEach { fmt ->
       DropdownMenuItem(
@@ -1783,7 +1879,7 @@ private fun EditTextGlassDialog(
           text = title,
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.Bold,
-          color = GlassOnSurface,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         OutlinedTextField(
           value = draft,
@@ -1793,11 +1889,11 @@ private fun EditTextGlassDialog(
           shape = RoundedCornerShape(14.dp),
           colors =
             OutlinedTextFieldDefaults.colors(
-              focusedBorderColor = GoldenEggAmber,
+              focusedBorderColor = MaterialTheme.colorScheme.primary,
               unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-              focusedTextColor = GlassOnSurface,
-              unfocusedTextColor = GlassOnSurface,
-              cursorColor = GoldenEggBright,
+              focusedTextColor = MaterialTheme.colorScheme.onSurface,
+              unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+              cursorColor = MaterialTheme.dimColors.accentGoldBright,
             ),
           modifier = Modifier.fillMaxWidth(),
         )
@@ -1815,7 +1911,7 @@ private fun EditTextGlassDialog(
             shape = RoundedCornerShape(14.dp),
             colors =
               ButtonDefaults.buttonColors(
-                containerColor = GoldenEggAmber,
+                containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color(0xFF1D1300),
               ),
           ) {
@@ -1843,13 +1939,13 @@ private fun DeleteRecordingDialog(
           text = "Delete Recording?",
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.Bold,
-          color = GlassOnSurface,
+          color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
           text =
             "\"${session.title}\" and its encrypted transcript will be permanently removed from your device.",
           style = MaterialTheme.typography.bodySmall,
-          color = GlassOnSurfaceVariant,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -1864,7 +1960,7 @@ private fun DeleteRecordingDialog(
             shape = RoundedCornerShape(14.dp),
             colors =
               ButtonDefaults.buttonColors(
-                containerColor = CoralErrorDark,
+                containerColor = MaterialTheme.colorScheme.error,
                 contentColor = Color(0xFF2E040B),
               ),
           ) {

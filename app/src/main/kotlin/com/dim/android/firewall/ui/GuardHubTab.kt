@@ -90,6 +90,7 @@ fun GuardHubTab(
     onSelectCommonDistractingApps: (Set<String>) -> Unit,
     onClearFrictionApps: () -> Unit,
     onSetFrictionWaitSeconds: (Int) -> Unit,
+    onSetFocusSchedule: (Boolean, Int, Int, Int) -> Unit = { _, _, _, _ -> },
     onSetFrictionCooldownMinutes: (Int) -> Unit,
     onAddFrictionPrompt: (String) -> Unit,
     onRemoveFrictionPrompt: (String) -> Unit,
@@ -182,6 +183,7 @@ fun GuardHubTab(
                         onSelectCommonDistractingApps = onSelectCommonDistractingApps,
                         onClearFrictionApps = onClearFrictionApps,
                         onSetFrictionWaitSeconds = onSetFrictionWaitSeconds,
+                        onSetFocusSchedule = onSetFocusSchedule,
                         onSetFrictionCooldownMinutes = onSetFrictionCooldownMinutes,
                         onAddFrictionPrompt = onAddFrictionPrompt,
                         onRemoveFrictionPrompt = onRemoveFrictionPrompt,
@@ -217,7 +219,7 @@ private fun GuardHubSegmentedBar(
     Row(
         modifier = modifier
             .clip(barShape)
-            .background(GlassSurfaceHigh.copy(alpha = 0.78f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f))
             .border(width = 1.dp, color = dim.cardBorderSubtle, shape = barShape)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -256,17 +258,17 @@ private fun GuardSegmentPill(
 ) {
     val pillShape = RoundedCornerShape(16.dp)
     val bgColor by animateColorAsState(
-        targetValue = if (selected) GoldenEggAmber.copy(alpha = 0.22f) else Color.Transparent,
+        targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent,
         animationSpec = tween(durationMillis = 160),
         label = "guard_seg_bg"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) GoldenEggBright.copy(alpha = 0.55f) else Color.Transparent,
+        targetValue = if (selected) MaterialTheme.dimColors.accentGoldBright.copy(alpha = 0.55f) else Color.Transparent,
         animationSpec = tween(durationMillis = 160),
         label = "guard_seg_border"
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) GoldenEggBright else GlassOnSurfaceVariant,
+        targetValue = if (selected) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(durationMillis = 160),
         label = "guard_seg_fg"
     )
@@ -303,14 +305,14 @@ private fun GuardSegmentPill(
         )
         if (badgeCount > 0 || isActive) {
             val badgeBg = when {
-                isActive -> EmeraldReadyDark.copy(alpha = 0.20f)
-                selected -> GoldenEggAmber.copy(alpha = 0.24f)
-                else -> GlassSurfaceHighest.copy(alpha = 0.85f)
+                isActive -> MaterialTheme.dimColors.readyGreen.copy(alpha = 0.20f)
+                selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                else -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
             }
             val badgeFg = when {
-                isActive -> EmeraldReadyDark
-                selected -> GoldenEggBright
-                else -> GlassOnSurface
+                isActive -> MaterialTheme.dimColors.readyGreen
+                selected -> MaterialTheme.dimColors.accentGoldBright
+                else -> MaterialTheme.colorScheme.onSurface
             }
             Box(
                 modifier = Modifier

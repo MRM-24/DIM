@@ -22,6 +22,8 @@ import androidx.core.content.ContextCompat
 import com.dim.android.MainActivity
 import com.dim.android.data.DailyAppUsageTracker
 import com.dim.android.data.DictationSettings
+import com.dim.android.data.FocusScheduleHelper
+import java.util.Calendar
 import com.dim.android.data.FrictionCooldownManager
 import com.dim.android.data.MindfulFrictionDefaults
 import com.dim.android.data.OverlayTriggerMode
@@ -170,25 +172,29 @@ class DictationAccessibilityService : AccessibilityService() {
       )
 
     frictionOverlay =
-      MindfulFrictionOverlay(
-        context = this,
-        windowManager = wm,
-        onGoHome = { pkg, label ->
-          cancelLimitCheck()
-          DailyAppUsageTracker.onAppExitedOrScreenOff(this)
-          if (!pkg.isNullOrBlank()) {
-            FrictionCooldownManager.recordBlocked(this, pkg, label ?: pkg)
-          }
-          performGlobalAction(GLOBAL_ACTION_HOME)
-        },
-        onProceed = { pkg, label ->
-          FrictionCooldownManager.recordProceeded(this, pkg, label ?: pkg)
-          val cooldownMin = ServiceBridge.getSettingsStore(this).settings.value.frictionCooldownMinutes
-          FrictionCooldownManager.allowPackageForMinutes(pkg, cooldownMin)
-          DailyAppUsageTracker.onAppEntered(this, pkg)
-          ServiceBridge.recordDiag("friction_pass=${cooldownMin}m")
-        },
-      )
+      runCatching {
+        MindfulFrictionOverlay(
+          context = this,
+          windowManager = wm,
+          onGoHome = { pkg, label ->
+            cancelLimitCheck()
+            DailyAppUsageTracker.onAppExitedOrScreenOff(this)
+            if (!pkg.isNullOrBlank()) {
+              FrictionCooldownManager.recordBlocked(this, pkg, label ?: pkg)
+            }
+            performGlobalAction(GLOBAL_ACTION_HOME)
+          },
+          onProceed = { pkg, label ->
+            FrictionCooldownManager.recordProceeded(this, pkg, label ?: pkg)
+            val cooldownMin = ServiceBridge.getSettingsStore(this).settings.value.frictionCooldownMinutes
+            FrictionCooldownManager.allowPackageForMinutes(pkg, cooldownMin)
+            DailyAppUsageTracker.onAppEntered(this, pkg)
+            ServiceBridge.recordDiag("friction_pass=${cooldownMin}m")
+          },
+        )
+      }.onFailure { err ->
+        ServiceBridge.recordDiag("friction_init_err:${err.javaClass.simpleName}")
+      }.getOrNull()
 
     stateJob?.cancel()
     stateJob =
@@ -220,6 +226,7 @@ class DictationAccessibilityService : AccessibilityService() {
       }
 
     refreshOverlayVisibility()
+    evaluateCurrentFocus(null, scheduleFollowUp = true, allowContentEditable = true)
   }
 
   fun onVoiceImeVisibilityChanged(active: Boolean) {
@@ -242,6 +249,7 @@ class DictationAccessibilityService : AccessibilityService() {
       type != AccessibilityEvent.TYPE_VIEW_FOCUSED &&
         type != AccessibilityEvent.TYPE_VIEW_CLICKED &&
         type != AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED &&
+        type != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED &&
         type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
         type != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
         type != AccessibilityEvent.TYPE_WINDOWS_CHANGED
@@ -253,7 +261,6 @@ class DictationAccessibilityService : AccessibilityService() {
     if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
       evaluateFrictionLaunch(pkg, event.className?.toString())
     }
-    if (pkg == packageName) return
 
     if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
       val now = SystemClock.uptimeMillis()
@@ -264,7 +271,8 @@ class DictationAccessibilityService : AccessibilityService() {
     val isExplicitInputEvent =
       type == AccessibilityEvent.TYPE_VIEW_FOCUSED ||
         type == AccessibilityEvent.TYPE_VIEW_CLICKED ||
-        type == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED
+        type == AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED ||
+        type == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED
 
     val shouldFollowUp =
       type == AccessibilityEvent.TYPE_VIEW_CLICKED ||
@@ -389,7 +397,7 @@ class DictationAccessibilityService : AccessibilityService() {
       appLabel = appLabel,
       appIcon = appIcon,
       prompt = prompt,
-      waitSeconds = settings.frictionWaitSeconds,
+      waitSeconds = FocusScheduleHelper.effectiveWaitSeconds(settings, Calendar.getInstance().get(Calendar.HOUR_OF_DAY)),
       cooldownMinutes = settings.frictionCooldownMinutes,
       wellbeing = FrictionCooldownManager.wellbeingState.value,
       dailyUsedMs = usedMs,
@@ -520,12 +528,13 @@ class DictationAccessibilityService : AccessibilityService() {
     }
 
     if (currentFocused) {
-      if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED && !imeOpen) {
-        cancelPendingHide()
-        setFocusedState(false, reason = "windows_changed_no_ime")
-      } else {
-        scheduleFastHide()
+      val recentlyShown =
+        SystemClock.uptimeMillis() - (overlayUi?.lastShownUptimeMs ?: 0L) < 550L
+      if (event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED && recentlyShown) {
+        // Ignore the self-triggered TYPE_WINDOWS_CHANGED fired when our own overlay attaches
+        return
       }
+      scheduleFastHide()
     }
   }
 
@@ -554,7 +563,7 @@ class DictationAccessibilityService : AccessibilityService() {
 
   private fun scheduleFastHide() {
     mainHandler.removeCallbacks(pendingHideRunnable)
-    mainHandler.postDelayed(pendingHideRunnable, 85L)
+    mainHandler.postDelayed(pendingHideRunnable, 320L)
   }
 
   private fun isOurVoiceImeOpen(): Boolean {
@@ -584,6 +593,7 @@ class DictationAccessibilityService : AccessibilityService() {
     }
 
     if (!settings.floatingMicEnabled || dismissedByDrag || isOurVoiceImeOpen()) {
+      if (isOurVoiceImeOpen()) ServiceBridge.recordDiag("hidden:voice_ime_open")
       ui.hide()
       return
     }
@@ -655,8 +665,16 @@ class DictationAccessibilityService : AccessibilityService() {
         return focused
       }
     }
-    if (allowBfs && activeRoot != null) {
-      return findFocusedEditableBfs(activeRoot)
+    if (allowBfs) {
+      if (activeRoot != null) {
+        findFocusedEditableBfs(activeRoot)?.let { return it }
+      }
+      for (win in allWindows) {
+        if (win.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+        val winRoot = win.root ?: continue
+        if (winRoot == activeRoot) continue
+        findFocusedEditableBfs(winRoot)?.let { return it }
+      }
     }
     return null
   }
@@ -696,7 +714,7 @@ class DictationAccessibilityService : AccessibilityService() {
     for (win in allWindows) {
       if (win.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
         win.getBoundsInScreen(bounds)
-        if (bounds.height() >= minHeightPx) {
+        if (win.isActive || bounds.height() >= minHeightPx || bounds.width() >= minHeightPx) {
           return true
         }
       }
@@ -718,14 +736,54 @@ class DictationAccessibilityService : AccessibilityService() {
     if (!target.isEditable) return InsertResult.NO_TARGET
     if (target.isPassword) return InsertResult.BLOCKED_PASSWORD
 
-    if (insertViaSetText(target, text)) {
+    runCatching { target.refresh() }
+    val snapshot = captureNodeTextSnapshot(target)
+    val privacyGuard = ServiceBridge.getSettingsStore(this).settings.value.clipboardPrivacyGuard
+
+    // For unrecognized custom placeholders on websites/apps where cursor is unset or 0,
+    // prefer ACTION_PASTE when Clipboard Privacy Guard allows it so the app clears its
+    // own hint natively while preserving real text if the user put the cursor at index 0.
+    if (!privacyGuard && EditableTextSanitizer.isAmbiguousStartCursor(snapshot)) {
+      if (!target.isFocused) {
+        runCatching { target.performAction(AccessibilityNodeInfo.ACTION_FOCUS) }
+      }
+      if (pasteViaClipboardPreservingPrior(target, text)) {
+        return InsertResult.INSERTED
+      }
+    }
+
+    if (insertViaSetText(target, text, snapshot)) {
       return InsertResult.INSERTED
+    }
+    if (privacyGuard) {
+      ServiceBridge.recordDiag("insert_blocked_clipboard_privacy")
+      return InsertResult.BLOCKED_CLIPBOARD_PRIVACY
     }
     return if (pasteViaClipboardPreservingPrior(target, text)) {
       InsertResult.INSERTED
     } else {
       InsertResult.NO_TARGET
     }
+  }
+
+  private fun captureNodeTextSnapshot(node: AccessibilityNodeInfo): EditableTextSanitizer.NodeTextSnapshot {
+    val childTexts = mutableListOf<String>()
+    val count = runCatching { node.childCount }.getOrDefault(0).coerceAtMost(8)
+    for (i in 0 until count) {
+      val child = runCatching { node.getChild(i) }.getOrNull() ?: continue
+      if (!child.isEditable) {
+        child.text?.toString()?.takeIf { it.isNotBlank() }?.let { childTexts.add(it) }
+      }
+    }
+    return EditableTextSanitizer.NodeTextSnapshot(
+      rawText = node.text?.toString().orEmpty(),
+      isShowingHintText = runCatching { node.isShowingHintText }.getOrDefault(false),
+      hintText = runCatching { node.hintText?.toString() }.getOrNull(),
+      contentDescription = node.contentDescription?.toString(),
+      childTexts = childTexts,
+      selectionStart = node.textSelectionStart,
+      selectionEnd = node.textSelectionEnd,
+    )
   }
 
   private fun resolveEditableNode(): AccessibilityNodeInfo? {
@@ -762,30 +820,45 @@ class DictationAccessibilityService : AccessibilityService() {
           }
         }
       },
-      300L,
+      80L,
     )
     return pasted
   }
 
-  private fun insertViaSetText(node: AccessibilityNodeInfo, text: String): Boolean {
-    val existing =
-      if (node.isShowingHintText) {
-        ""
-      } else {
-        node.text?.toString().orEmpty()
-      }
-    val rawStart = node.textSelectionStart
-    val rawEnd = node.textSelectionEnd
+  private fun insertViaSetText(
+    node: AccessibilityNodeInfo,
+    text: String,
+    preCapturedSnapshot: EditableTextSanitizer.NodeTextSnapshot? = null,
+  ): Boolean {
+    runCatching { node.refresh() }
+    if (!node.isFocused) {
+      runCatching { node.performAction(AccessibilityNodeInfo.ACTION_FOCUS) }
+    }
+    val snapshot = preCapturedSnapshot ?: captureNodeTextSnapshot(node)
+    val existing = EditableTextSanitizer.resolveRealExistingText(snapshot)
+    val rawStart = if (existing.isEmpty()) 0 else snapshot.selectionStart
+    val rawEnd = if (existing.isEmpty()) 0 else snapshot.selectionEnd
     val start = if (rawStart < 0) existing.length else rawStart.coerceIn(0, existing.length)
     val end = if (rawEnd < 0) start else rawEnd.coerceIn(start, existing.length)
     val updated = existing.substring(0, start) + text + existing.substring(end)
+    val newCursor = (start + text.length).coerceIn(0, updated.length)
 
     val args =
       Bundle().apply {
         putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, updated)
       }
-    return runCatching { node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) }
-      .getOrDefault(false)
+    val ok =
+      runCatching { node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) }
+        .getOrDefault(false)
+    if (ok) {
+      val selArgs =
+        Bundle().apply {
+          putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, newCursor)
+          putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, newCursor)
+        }
+      runCatching { node.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selArgs) }
+    }
+    return ok
   }
 
   override fun onInterrupt() {

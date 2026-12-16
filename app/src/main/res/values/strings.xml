@@ -14,4 +14,10 @@
     <string name="recorder_notification_channel_name">Room Recorder</string>
     <string name="recorder_notification_title">DIM Room Recorder</string>
     <string name="recorder_notification_action_stop">Stop</string>
+    <string name="qs_voice_tile_label">DIM Voice</string>
+    <string name="qs_voice_tile_subtitle">Dictate &amp; Notes</string>
+    <string name="qs_command_tile_label">DIM Command</string>
+    <string name="qs_command_tile_subtitle">Push-to-Talk</string>
+    <string name="widget_dim_label">DIM Quick Voice &amp; Notes</string>
+    <string name="widget_dim_desc">AMOLED black &amp; gold quick access to DIM Dictate, pinned Note, and Freebies.</string>
 </resources>

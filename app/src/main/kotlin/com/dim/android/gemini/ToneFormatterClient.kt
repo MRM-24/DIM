@@ -3,6 +3,7 @@ package com.dim.android.gemini
 import com.dim.android.data.ContextToneMode
 import com.dim.android.data.DictationProvider
 import com.dim.android.data.DictationSettings
+import com.dim.android.data.LanguagePreset
 import com.dim.android.security.SecurityGuards
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,6 +26,7 @@ object TonePromptBuilder {
     toneMode: ContextToneMode,
     customVocabulary: List<String>,
     maxTerms: Int = 1000,
+    isBanglish: Boolean = false,
   ): String {
     val modeRule =
       when (toneMode) {
@@ -42,14 +44,54 @@ object TonePromptBuilder {
 
     val cleanVocab = cleanVocab(customVocabulary, maxTerms)
     val sb = StringBuilder()
-    sb.append("You are a strict voice-dictation formatter. ")
-    sb.append(modeRule)
-    sb.append(
-      " Preserve programming identifiers, camelCase/snake_case symbols, CLI commands, file paths, URLs, version numbers, and code syntax verbatim. ",
-    )
-    sb.append(
-      "Do NOT answer questions conversationally, do NOT add meta-commentary, and do NOT wrap output in quotation marks or markdown fences. Return ONLY the formatted text.",
-    )
+    if (isBanglish) {
+      sb.append(
+        """
+You are an expert Bangladeshi Banglish voice-dictation engine (matching Google Pixel Gboard's native Banglish accuracy).
+The input is a raw speech-to-text transcript (usually in Bangla script mixed with English words). Follow this strict 2-step internal pipeline:
+
+STEP 1 (Internal only — NEVER output Bangla script):
+Silently repair any ASR mishearings, split/merged words, Bengali verb-agreement slips, and punctuation so the underlying Bengali + English sentence is 100% natural, grammatical Bangladeshi speech. Preserve the speaker's exact meaning, tense, and register (Chalito vs Dhaka colloquial) without translating Bengali words into English.
+
+STEP 2 (Final output ONLY):
+Convert that clean sentence into natural, everyday Bangladeshi Banglish using ONLY the Latin/English alphabet.
+STRICT RULES:
+1. NEVER output any Bengali Unicode characters (অ-হ, া-ৌ, ০-৯, ।). Use standard ASCII punctuation (. , ? !).
+2. Keep genuine English words in exact standard English spelling (e.g., Banglish, transcribe, direct, check, office, meeting, update, phone, free).
+3. SILENT INHERENT 'অ' RULE (CRITICAL): Never insert a fake 'o' inside Bengali verb stems or clusters where the vowel is silent in speech:
+   - বুঝতে -> bujhte (NEVER bujhote)
+   - করতে -> korte (NEVER korote), বলতে -> bolte (NEVER bolote), দেখতে -> dekhte (NEVER dekhote)
+   - শুনতে -> shunte (NEVER shunote), জানতে -> jante (NEVER janote), থাকতে -> thakte (NEVER thakote)
+   - রাখতে -> rakhte (NEVER rakhote), লিখতে -> likhte (NEVER likhote), পারতে -> parte (NEVER parote)
+4. NATURAL VERB ENDINGS (NO AWKWARD HYBRIDS):
+   - If the speaker uses Dhaka colloquial speech: use clean -tesi / -teso / -tese endings (boltesi, bujhteso, parteso, hoitese, ashtese, kortesi, dekhtese) — NEVER hybrid spellings like bolteshi, bujhotecho, partecho, hoiteche, ashtiche.
+   - If the speaker uses standard Chalito speech: use clean -chi / -cho / -che endings (bolchi, bujhcho, parcho, hocche, ashche, korchi).
+   - Common particles: তো -> toh, না -> na, কি -> ki, যে -> je, আর -> ar, একটু -> ektu, এখন -> ekhon, এগুলো -> egulo, এটা -> eta, হলো -> holo, নাকি -> naki, সব -> shob, ভালো -> bhalo, ভাই -> bhai.
+5. Do NOT add commentary, explanations, quotes, or markdown. Return ONLY the final Banglish text.
+
+REFERENCE EXAMPLES:
+- "আমি যে কথাগুলো বলতেছি, এগুলো কি তুমি বুঝতে পারতেছো? আর আমি যে কথা বলতেছি, এটা ঠিক কতটুকু তুমি বুঝতেছো? আরেকটা জিনিস হলো, কথাগুলো কি সব বাংলিশে ট্রান্সক্রাইব হইতেছে নাকি ডাইরেক্ট বাংলাতে আসতেছে? এটা একটু চেক দিও তো।"
+  -> "Ami je kothagulo boltesi, egulo ki tumi bujhte parteso? Ar ami je kotha boltesi, eta thik kototuku tumi bujhteso? Arekta jinish holo, kothagulo ki shob Banglish e transcribe hoitese naki direct Bangla te ashtese? Eta ektu check dio toh."
+- "আমি এখন বাসায় যাচ্ছি, তুমি কি ফ্রি আছো?"
+  -> "Ami ekhon basay jachhi, tumi ki free acho?"
+- "আজকে অফিস থেকে ফিরতে একটু দেরি হবে, তুমি খেয়ে নিও।"
+  -> "Ajke office theke firte ektu deri hobe, tumi kheye nio."
+        """.trimIndent(),
+      )
+      if (toneMode != ContextToneMode.CLEAN) {
+        sb.append("\nTone formatting to also apply while staying in natural Banglish: ")
+        sb.append(modeRule)
+      }
+    } else {
+      sb.append("You are a strict voice-dictation formatter. ")
+      sb.append(modeRule)
+      sb.append(
+        " Preserve programming identifiers, camelCase/snake_case symbols, CLI commands, file paths, URLs, version numbers, and code syntax verbatim. ",
+      )
+      sb.append(
+        "Do NOT answer questions conversationally, do NOT add meta-commentary, and do NOT wrap output in quotation marks or markdown fences. Return ONLY the formatted text.",
+      )
+    }
     if (cleanVocab.isNotEmpty()) {
       sb.append("\nCustom Vocabulary (prefer these exact spellings/terms when applicable): ")
       sb.append(cleanVocab.joinToString(", "))
@@ -103,16 +145,20 @@ class ToneFormatterClient(private val http: OkHttpClient) {
       if (cleanInput.isEmpty()) return@withContext ""
       val activeProvider = resolveProvider(settings)
       val maxTerms = if (activeProvider == DictationProvider.GEMINI) 1000 else 400
+      val isBanglish = settings.languagePreset == LanguagePreset.BANGLISH
       val systemInstruction =
-        TonePromptBuilder.buildSystemInstruction(targetTone, settings.customVocabulary, maxTerms)
-      callProvider(
-        provider = activeProvider,
-        apiKey = requireApiKey(activeProvider, settings),
-        systemInstruction = systemInstruction,
-        userContent = "<transcript>\n$cleanInput\n</transcript>",
-        temperature = 0.2,
-        maxTokens = 2048,
-      )
+        TonePromptBuilder.buildSystemInstruction(targetTone, settings.customVocabulary, maxTerms, isBanglish = isBanglish)
+      val rawOut =
+        callProvider(
+          provider = activeProvider,
+          apiKey = requireApiKey(activeProvider, settings),
+          systemInstruction = systemInstruction,
+          userContent = "<transcript>\n$cleanInput\n</transcript>",
+          temperature = if (isBanglish) 0.05 else 0.2,
+          maxTokens = 2048,
+          useLowThinking = isBanglish,
+        )
+      if (isBanglish) BanglishNormalizer.normalize(rawOut, settings.banglishOverrides) else rawOut
     }
 
   suspend fun formatWithCustomInstruction(
@@ -161,6 +207,33 @@ class ToneFormatterClient(private val http: OkHttpClient) {
         userContent = "User goal: $cleanGoal",
         temperature = 0.4,
         maxTokens = 512,
+      )
+    }
+
+  suspend fun generateMeetingMinutes(
+    transcriptText: String,
+    title: String,
+    settings: DictationSettings,
+  ): String =
+    withContext(Dispatchers.IO) {
+      val cleanTranscript = transcriptText.trim().take(24_000)
+      if (cleanTranscript.isEmpty()) return@withContext ""
+      val activeProvider = resolveProvider(settings)
+      val systemInstruction =
+        "You are an executive assistant converting a diarized audio transcript into crisp, actionable meeting minutes for a Notes app. " +
+          "Output plain clean text (no markdown code fences) structured into three short sections:\n" +
+          "Summary\n(2-3 concise sentences capturing the purpose and outcome)\n\n" +
+          "Key Points\n• Bullet points of concrete facts, decisions, numbers, or topics discussed\n\n" +
+          "Action Items\n• [Owner if mentioned] Concrete next step or follow-up\n\n" +
+          "Stay 100% faithful to the transcript—never invent names, dates, or commitments."
+      val userContent = "Session Title: ${title.ifBlank { "Recorded Session" }}\n\n<transcript>\n$cleanTranscript\n</transcript>"
+      callProvider(
+        provider = activeProvider,
+        apiKey = requireApiKey(activeProvider, settings),
+        systemInstruction = systemInstruction,
+        userContent = userContent,
+        temperature = 0.2,
+        maxTokens = 2048,
       )
     }
 
@@ -251,6 +324,7 @@ class ToneFormatterClient(private val http: OkHttpClient) {
     userContent: String,
     temperature: Double,
     maxTokens: Int,
+    useLowThinking: Boolean = false,
   ): String =
     when (provider) {
       DictationProvider.GEMINI ->
@@ -258,7 +332,9 @@ class ToneFormatterClient(private val http: OkHttpClient) {
           systemInstruction = systemInstruction,
           userContent = userContent,
           apiKey = apiKey,
+          temperature = temperature,
           maxTokens = maxTokens,
+          useLowThinking = useLowThinking,
         )
       DictationProvider.GROQ ->
         callChatCompletions(
@@ -288,7 +364,9 @@ class ToneFormatterClient(private val http: OkHttpClient) {
     systemInstruction: String,
     userContent: String,
     apiKey: String,
+    temperature: Double,
     maxTokens: Int,
+    useLowThinking: Boolean = false,
   ): String {
     val payload =
       buildJsonObject {
@@ -299,7 +377,8 @@ class ToneFormatterClient(private val http: OkHttpClient) {
         put(
           "generation_config",
           buildJsonObject {
-            put("thinking_level", "minimal")
+            put("thinking_level", if (useLowThinking) "low" else "minimal")
+            put("temperature", temperature)
             put("max_output_tokens", maxTokens)
           },
         )
@@ -333,6 +412,7 @@ class ToneFormatterClient(private val http: OkHttpClient) {
       userContent = userContent,
       systemInstruction = systemInstruction,
       apiKey = apiKey,
+      temperature = temperature,
       maxTokens = maxTokens,
       priorFailure = interactionFailure,
     )
@@ -342,6 +422,7 @@ class ToneFormatterClient(private val http: OkHttpClient) {
     userContent: String,
     systemInstruction: String,
     apiKey: String,
+    temperature: Double,
     maxTokens: Int,
     priorFailure: String?,
   ): String {
@@ -377,6 +458,7 @@ class ToneFormatterClient(private val http: OkHttpClient) {
         put(
           "generationConfig",
           buildJsonObject {
+            put("temperature", temperature)
             put("maxOutputTokens", maxTokens)
           },
         )

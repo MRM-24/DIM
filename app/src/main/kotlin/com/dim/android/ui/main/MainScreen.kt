@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Intent
 import android.provider.Settings
 import androidx.core.net.toUri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
@@ -73,6 +74,16 @@ import com.dim.android.firewall.ui.FirewallViewModel
 import com.dim.android.firewall.ui.GuardHubTab
 import com.dim.android.security.SecurityGuards
 import com.dim.android.studio.ui.StudioTab
+import com.dim.android.market.ui.MarketWatchTab
+import com.dim.android.market.ui.MarketWatchViewModel
+import com.dim.android.freebies.ui.FreebiesViewModel
+import com.dim.android.news.ui.NewsHubTab
+import com.dim.android.news.ui.NewsBriefViewModel
+import com.dim.android.notes.model.NoteColorTag
+import com.dim.android.notes.ui.NotesTab
+import com.dim.android.notes.ui.NotesViewModel
+import com.dim.android.radar.ui.RepoRadarTab
+import com.dim.android.radar.ui.RepoRadarViewModel
 import com.dim.android.studio.ui.StudioViewModel
 import com.dim.android.ui.theme.BrandedTopBar
 import com.dim.android.ui.theme.DimBackdrop
@@ -85,7 +96,13 @@ fun MainScreen(
   vm: MainScreenViewModel = viewModel(),
   studioVm: StudioViewModel = viewModel(),
   firewallVm: FirewallViewModel = viewModel(),
+  marketVm: MarketWatchViewModel = viewModel(),
+  notesVm: NotesViewModel = viewModel(),
+  newsVm: NewsBriefViewModel = viewModel(),
+  radarVm: RepoRadarViewModel = viewModel(),
+  freebiesVm: FreebiesViewModel = viewModel(),
   requestedTab: Int? = null,
+  requestedVoiceSegment: Int? = null,
   onRequestedTabConsumed: () -> Unit = {},
   onEnableFirewall: () -> Unit = {},
   onDisableFirewall: () -> Unit = {},
@@ -102,6 +119,10 @@ fun MainScreen(
   val settings by vm.settings.collectAsState()
   val firewallUiState by firewallVm.uiState.collectAsState()
   var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+  var selectedVoiceSegment by rememberSaveable { mutableIntStateOf(VOICE_SEGMENT_DICTATE) }
+  var showSettings by rememberSaveable { mutableStateOf(false) }
+
+  BackHandler(enabled = showSettings) { showSettings = false }
   var editingKeyProvider by remember { mutableStateOf<DictationProvider?>(null) }
   var guideProvider by remember { mutableStateOf<DictationProvider?>(null) }
   var showFaqDialog by remember { mutableStateOf(false) }
@@ -109,9 +130,25 @@ fun MainScreen(
   var showLegalDialog by remember { mutableStateOf(false) }
   var showRestrictedHelp by remember { mutableStateOf(false) }
 
-  LaunchedEffect(requestedTab) {
-    if (requestedTab != null) {
-      selectedTab = requestedTab.coerceIn(0, 4)
+  LaunchedEffect(requestedTab, requestedVoiceSegment) {
+    if (requestedTab != null || requestedVoiceSegment != null) {
+      if (requestedVoiceSegment != null) {
+        selectedVoiceSegment = requestedVoiceSegment.coerceIn(VOICE_SEGMENT_DICTATE, VOICE_SEGMENT_LIBRARY)
+      }
+      if (requestedTab != null) {
+        when (requestedTab) {
+          5 -> showSettings = true
+          6 -> {
+            showSettings = false
+            selectedTab = 0
+            selectedVoiceSegment = VOICE_SEGMENT_RECORD
+          }
+          else -> {
+            showSettings = false
+            selectedTab = requestedTab.coerceIn(0, 4)
+          }
+        }
+      }
       onRequestedTabConsumed()
     }
   }
@@ -119,6 +156,24 @@ fun MainScreen(
   val micLauncher =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
       vm.refreshPermissions()
+    }
+
+  val exportBackupLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+      if (uri != null) {
+        vm.exportUserBackup(uri) { msg ->
+          scope.launch { snackbarHostState.showSnackbar(msg) }
+        }
+      }
+    }
+
+  val restoreBackupLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) {
+        vm.restoreUserBackup(uri) { msg ->
+          scope.launch { snackbarHostState.showSnackbar(msg) }
+        }
+      }
     }
 
   DisposableEffect(lifecycleOwner) {
@@ -161,7 +216,7 @@ fun MainScreen(
   val permissions by vm.permissions.collectAsState()
   val accessibilityConnected by vm.accessibilityConnected.collectAsState()
   val hasKey = settings.activeApiKey().isNotBlank()
-  val a11yReady = accessibilityConnected || permissions.accessibilityEnabled
+  val a11yReady = accessibilityConnected
   val coreReady = hasKey && permissions.micGranted && a11yReady
 
   DimBackdrop {
@@ -175,8 +230,13 @@ fun MainScreen(
           isFirewallActive = firewallUiState.isFirewallActive,
           activeBlockedCount = firewallUiState.activeNetworkBlockedCount,
           onDictationStatusClick = { editingKeyProvider = settings.provider },
-          onGuardStatusClick = { selectedTab = 2 },
+          onGuardStatusClick = {
+            showSettings = false
+            selectedTab = 1
+          },
           onHelpClick = { showFaqDialog = true },
+          isSettingsOpen = showSettings,
+          onSettingsClick = { showSettings = !showSettings },
         )
       },
       snackbarHost = {
@@ -191,8 +251,11 @@ fun MainScreen(
       },
       bottomBar = {
         FloatingGlassNavigationBar(
-          selectedTab = selectedTab,
-          onSelectTab = { selectedTab = it },
+          selectedTab = if (showSettings) -1 else selectedTab,
+          onSelectTab = {
+            showSettings = false
+            selectedTab = it
+          },
         )
       },
     ) { innerPadding ->
@@ -214,7 +277,7 @@ fun MainScreen(
             .then(if (imeOpen) Modifier.padding(bottom = imeBottom) else Modifier),
       ) {
         Crossfade(
-          targetState = selectedTab,
+          targetState = if (showSettings) 5 else selectedTab,
           animationSpec = tween(durationMillis = 160),
           label = "main_tab_crossfade",
         ) { tabIndex ->
@@ -224,75 +287,137 @@ fun MainScreen(
               val testState by vm.testState.collectAsState()
               val testOutput by vm.testOutput.collectAsState()
               val reformattingId by vm.reformattingId.collectAsState()
-              HomeTab(
-                settings = settings,
-                permissions = permissions,
-                accessibilityConnected = accessibilityConnected,
-                history = history,
-                testState = testState,
-                testOutput = testOutput,
-                reformattingId = reformattingId,
-                onSetToneMode = vm::setToneMode,
-                onSetDiarizeSpeakers = vm::setDiarizeSpeakers,
-                onOpenApiKeyDialog = { editingKeyProvider = settings.provider },
-                onOpenApiKeyGuide = { guideProvider = it },
-                onRequestMic = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                onOpenOverlaySettings = {
-                  val intent =
-                    Intent(
-                      Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                      "package:${context.packageName}".toUri(),
-                    )
-                  context.startActivity(intent)
-                },
-                onOpenAccessibilitySettings = {
-                  context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                },
-                onOpenBatterySettings = {
-                  context.startActivity(
-                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+              val isDraftingTrigger by vm.isDraftingTrigger.collectAsState()
+  val isGeneratingMinutes by vm.isGeneratingMinutes.collectAsState()
+              VoiceHubTab(
+                selectedSegment = selectedVoiceSegment,
+                onSelectSegment = { selectedVoiceSegment = it },
+                contentPadding = tabContentPadding,
+                dictateContent = { innerPad ->
+                  HomeTab(
+                    settings = settings,
+                    permissions = permissions,
+                    accessibilityConnected = accessibilityConnected,
+                    history = history,
+                    testState = testState,
+                    testOutput = testOutput,
+                    reformattingId = reformattingId,
+                    onSetToneMode = vm::setToneMode,
+                    onSetDiarizeSpeakers = vm::setDiarizeSpeakers,
+                    onOpenApiKeyDialog = { editingKeyProvider = settings.provider },
+                    onOpenApiKeyGuide = { guideProvider = it },
+                    onRequestMic = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                    onOpenOverlaySettings = {
+                      val intent =
+                        Intent(
+                          Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                          "package:${context.packageName}".toUri(),
+                        )
+                      context.startActivity(intent)
+                    },
+                    onOpenAccessibilitySettings = {
+                      context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    },
+                    onOpenBatterySettings = {
+                      context.startActivity(
+                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                      )
+                    },
+                    onOpenImeSettings = {
+                      context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                    },
+                    onOpenRestrictedHelp = { showRestrictedHelp = true },
+                    onToggleTestMic = vm::toggleInAppTest,
+                    onToggleTestMute = vm::toggleInAppTestMute,
+                    onCancelTestMic = vm::cancelInAppTest,
+                    onClearTestOutput = vm::clearTestOutput,
+                    onCopyText = { text ->
+                      vm.copyToClipboard(text)
+                      scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
+                    },
+                    onDeleteEntry = vm::deleteHistoryEntry,
+                    onReformatEntry = { entry, tone ->
+                      vm.reformatHistoryEntry(entry, tone) { msg ->
+                        scope.launch { snackbarHostState.showSnackbar(msg) }
+                      }
+                    },
+                    onUndoReformatEntry = { id ->
+                      vm.undoHistoryReformat(id)
+                      scope.launch { snackbarHostState.showSnackbar("Original transcript restored") }
+                    },
+                    onSaveToNotes = { text ->
+                      notesVm.saveExternalNote(text = text, category = "Dictated", sourceLabel = "Dictation")
+                      scope.launch { snackbarHostState.showSnackbar("Saved to Notes") }
+                    },
+                    onUpsertBanglishOverride = { wrong, right ->
+                      vm.upsertBanglishOverride(wrong, right)
+                      scope.launch { snackbarHostState.showSnackbar("Learned: $wrong → $right") }
+                    },
+                    onRemoveBanglishOverride = vm::removeBanglishOverride,
+                    contentPadding = innerPad,
                   )
                 },
-                onOpenImeSettings = {
-                  context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                notesContent = { innerPad ->
+                  NotesTab(
+                    notesVm = notesVm,
+                    latestDictationText = history.firstOrNull()?.text ?: testOutput.takeIf { it.isNotBlank() },
+                    contentPadding = innerPad,
+                    onCopyText = { text ->
+                      vm.copyToClipboard(text)
+                      scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
+                    },
+                    onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                  )
                 },
-                onOpenRestrictedHelp = { showRestrictedHelp = true },
-                onToggleTestMic = vm::toggleInAppTest,
-                onToggleTestMute = vm::toggleInAppTestMute,
-                onCancelTestMic = vm::cancelInAppTest,
-                onClearTestOutput = vm::clearTestOutput,
-                onCopyText = { text ->
-                  vm.copyToClipboard(text)
-                  scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
+                recordContent = { innerPad ->
+                  StudioTab(
+                    studioVm = studioVm,
+                    settings = settings,
+                    micGranted = permissions.micGranted,
+                    isGeneratingMinutes = isGeneratingMinutes,
+                    contentPadding = innerPad,
+                    onRequestMic = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                    onOpenApiKeyDialog = { editingKeyProvider = settings.provider },
+                    onCopyText = { text ->
+                      vm.copyToClipboard(text)
+                      scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
+                    },
+                    onGenerateMeetingMinutes = { title, transcript ->
+                      vm.generateMeetingMinutes(
+                        transcriptText = transcript,
+                        title = title,
+                        onSuccess = { minutes ->
+                          notesVm.saveExternalNote(
+                            text = minutes,
+                            titleHint = "Minutes: ${title.ifBlank { "Recording" }}",
+                            category = "Meeting",
+                            sourceLabel = "Diarization",
+                          )
+                          scope.launch { snackbarHostState.showSnackbar("Meeting minutes saved to Notes") }
+                        },
+                        onError = { err -> scope.launch { snackbarHostState.showSnackbar(err) } },
+                      )
+                    },
+                    onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                  )
                 },
-                onDeleteEntry = vm::deleteHistoryEntry,
-                onReformatEntry = { entry, tone ->
-                  vm.reformatHistoryEntry(entry, tone) { msg ->
-                    scope.launch { snackbarHostState.showSnackbar(msg) }
-                  }
+                libraryContent = { innerPad ->
+                  LibraryTab(
+                    settings = settings,
+                    isDraftingTrigger = isDraftingTrigger,
+                    contentPadding = innerPad,
+                    onAddVocabularyTerm = vm::addVocabularyTerm,
+                    onRemoveVocabularyTerm = vm::removeVocabularyTerm,
+                    onUpsertVoiceTrigger = vm::upsertVoiceTrigger,
+                    onToggleVoiceTrigger = vm::toggleVoiceTriggerEnabled,
+                    onRemoveVoiceTrigger = vm::removeVoiceTrigger,
+                    onDraftInstructionWithAi = vm::draftTriggerInstructionWithAi,
+                    onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+                  )
                 },
-                onUndoReformatEntry = { id ->
-                  vm.undoHistoryReformat(id)
-                  scope.launch { snackbarHostState.showSnackbar("Original transcript restored") }
-                },
-                contentPadding = tabContentPadding,
               )
             }
-            1 ->
-              StudioTab(
-                studioVm = studioVm,
-                settings = settings,
-                micGranted = permissions.micGranted,
-                contentPadding = tabContentPadding,
-                onRequestMic = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                onOpenApiKeyDialog = { editingKeyProvider = settings.provider },
-                onCopyText = { text ->
-                  vm.copyToClipboard(text)
-                  scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
-                },
-                onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
-              )
-            2 -> {
+            1 -> {
               val frictionBlockedCount by vm.frictionBlockedCount.collectAsState()
               val frictionProceededCount by vm.frictionProceededCount.collectAsState()
               val wellbeingState by vm.wellbeingState.collectAsState()
@@ -333,6 +458,7 @@ fun MainScreen(
                 onSelectCommonDistractingApps = vm::selectCommonDistractingApps,
                 onClearFrictionApps = vm::clearFrictionApps,
                 onSetFrictionWaitSeconds = vm::setFrictionWaitSeconds,
+                onSetFocusSchedule = vm::setFocusSchedule,
                 onSetFrictionCooldownMinutes = vm::setFrictionCooldownMinutes,
                 onAddFrictionPrompt = vm::addFrictionPrompt,
                 onRemoveFrictionPrompt = vm::removeFrictionPrompt,
@@ -355,18 +481,57 @@ fun MainScreen(
                 onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
               )
             }
-            3 -> {
-              val isDraftingTrigger by vm.isDraftingTrigger.collectAsState()
-              LibraryTab(
-                settings = settings,
-                isDraftingTrigger = isDraftingTrigger,
+            2 -> {
+              MarketWatchTab(
+                marketVm = marketVm,
                 contentPadding = tabContentPadding,
-                onAddVocabularyTerm = vm::addVocabularyTerm,
-                onRemoveVocabularyTerm = vm::removeVocabularyTerm,
-                onUpsertVoiceTrigger = vm::upsertVoiceTrigger,
-                onToggleVoiceTrigger = vm::toggleVoiceTriggerEnabled,
-                onRemoveVoiceTrigger = vm::removeVoiceTrigger,
-                onDraftInstructionWithAi = vm::draftTriggerInstructionWithAi,
+                onCopyText = { text ->
+                  vm.copyToClipboard(text)
+                  scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
+                },
+                onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+              )
+            }
+            3 -> {
+              NewsHubTab(
+                newsVm = newsVm,
+                freebiesVm = freebiesVm,
+                contentPadding = tabContentPadding,
+                onCopyText = { text ->
+                  vm.copyToClipboard(text)
+                  scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
+                },
+                onSaveToNotes = { title, body ->
+                  notesVm.saveExternalNote(
+                    text = body,
+                    titleHint = title,
+                    category = "Reading",
+                    sourceLabel = "Daily Brief",
+                    colorTag = NoteColorTag.SKY,
+                  )
+                  scope.launch { snackbarHostState.showSnackbar("Story saved to Notes") }
+                },
+                onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
+              )
+            }
+            4 -> {
+              RepoRadarTab(
+                radarVm = radarVm,
+                contentPadding = tabContentPadding,
+                onCopyText = { text ->
+                  vm.copyToClipboard(text)
+                  scope.launch { snackbarHostState.showSnackbar("Copied to clipboard") }
+                },
+                onSaveToNotes = { title, body ->
+                  notesVm.saveExternalNote(
+                    text = body,
+                    titleHint = title,
+                    category = "Ideas",
+                    sourceLabel = "Repo Radar",
+                    colorTag = NoteColorTag.VIOLET,
+                  )
+                  scope.launch { snackbarHostState.showSnackbar("Repository saved to Notes") }
+                },
                 onShowMessage = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } },
               )
             }
@@ -377,7 +542,11 @@ fun MainScreen(
                 firewallUiState = firewallUiState,
                 accessibilityConnected = accessibilityConnected,
                 diagnostics = diagnostics,
-                onOpenGuardTab = { selectedTab = 2 },
+                onSetThemeMode = vm::setThemeMode,
+                onOpenGuardTab = {
+                  showSettings = false
+                  selectedTab = 1
+                },
                 onSetAutoStartOnBoot = firewallVm::setAutoStartOnBoot,
                 onSetShowSystemApps = firewallVm::setShowSystemApps,
                 onOpenBackgroundSettings = onOpenBackgroundSettings,
@@ -389,6 +558,13 @@ fun MainScreen(
                 onSetGroqCleanup = vm::setGroqAiCleanup,
                 onSetLiveStreaming = vm::setLiveStreaming,
                 onSetBatchFallback = vm::setBatchFallback,
+                onSetAutoProviderFailover = vm::setAutoProviderFailover,
+                onSetClipboardPrivacyGuard = vm::setClipboardPrivacyGuard,
+                onSetMicInputSource = vm::setMicInputSource,
+                onSetHandsFreeOfflineSpeech = vm::setHandsFreeOfflineSpeech,
+                onSetCommuteVoiceType = vm::setCommuteVoiceType,
+                onSetCommuteBriefDepth = vm::setCommuteBriefDepth,
+                onSetCommuteSpeechRate = vm::setCommuteSpeechRate,
                 onSetMode = vm::setTranscriptionMode,
                 onSetToneMode = vm::setToneMode,
                 onSetDiarizeSpeakers = vm::setDiarizeSpeakers,
@@ -408,6 +584,13 @@ fun MainScreen(
                 onSetSilenceAutoStop = vm::setSilenceAutoStop,
                 onSetKeyboardReview = vm::setKeyboardReviewBeforeInsert,
                 onSetRetention = vm::setRetentionPolicy,
+                onExportBackup = {
+                  val stamp = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
+                  exportBackupLauncher.launch("DIM-backup-$stamp.json")
+                },
+                onRestoreBackup = {
+                  restoreBackupLauncher.launch(arrayOf("application/json", "text/plain"))
+                },
                 onClearHistory = {
                   vm.clearAllHistory()
                   scope.launch { snackbarHostState.showSnackbar("History cleared") }
@@ -448,16 +631,7 @@ fun MainScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
             Box(
-              modifier =
-                Modifier
-                  .size(34.dp)
-                  .clip(RoundedCornerShape(10.dp))
-                  .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
-                  .border(
-                    1.dp,
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                    RoundedCornerShape(10.dp),
-                  ),
+              modifier = Modifier.size(32.dp),
               contentAlignment = Alignment.Center,
             ) {
               Icon(

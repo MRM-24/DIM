@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -52,6 +53,8 @@ class FloatingOverlayUi(
   private var hoveringOverCloseTarget = false
 
   @Volatile private var attached = false
+  @Volatile var lastShownUptimeMs: Long = 0L
+    private set
   private var currentSizeDp = 50
   private var currentOpacity = 0.92f
 
@@ -200,13 +203,21 @@ class FloatingOverlayUi(
   }
 
   fun show() {
+    container.visibility = View.VISIBLE
+    val metrics = context.resources.displayMetrics
+    val maxX = (metrics.widthPixels - dp(currentSizeDp)).coerceAtLeast(0)
+    val maxY = (metrics.heightPixels - dp(currentSizeDp) - dp(24)).coerceAtLeast(dp(32))
+    layoutParams.x = layoutParams.x.coerceIn(0, maxX)
+    layoutParams.y = layoutParams.y.coerceIn(dp(32), maxY)
     if (attached && (container.isAttachedToWindow || container.parent != null)) return
     if (container.parent != null) {
       runCatching { windowManager.removeViewImmediate(container) }
     }
     runCatching {
+      lastShownUptimeMs = SystemClock.uptimeMillis()
       windowManager.addView(container, layoutParams)
       attached = true
+      ServiceBridge.recordDiag("overlay_shown")
     }.onFailure { err ->
       attached = false
       ServiceBridge.recordDiag("overlay_show_err:${err.javaClass.simpleName}")

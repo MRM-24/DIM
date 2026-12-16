@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import com.dim.android.data.AppThemeMode
 import com.dim.android.data.DictationSettings
 import com.dim.android.firewall.service.DimGuardTileService
 import com.dim.android.firewall.service.FirewallRuntimeState
@@ -32,6 +33,14 @@ import com.dim.android.firewall.ui.FirewallViewModel
 import com.dim.android.firewall.util.BackgroundSettingsHelper
 import com.dim.android.security.SecurityGuards
 import com.dim.android.service.ServiceBridge
+import com.dim.android.market.ui.MarketWatchViewModel
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.dim.android.freebies.ui.FreebiesViewModel
+import com.dim.android.news.ui.NewsBriefViewModel
+import com.dim.android.ui.components.DimSplashOverlay
+import com.dim.android.notes.ui.NotesViewModel
+import com.dim.android.radar.ui.RepoRadarViewModel
 import com.dim.android.studio.ui.StudioViewModel
 import com.dim.android.ui.main.MainScreen
 import com.dim.android.ui.main.MainScreenViewModel
@@ -41,8 +50,14 @@ class MainActivity : ComponentActivity() {
   private val mainViewModel: MainScreenViewModel by viewModels()
   private val studioViewModel: StudioViewModel by viewModels()
   private val firewallViewModel: FirewallViewModel by viewModels()
+  private val marketViewModel: MarketWatchViewModel by viewModels()
+  private val notesViewModel: NotesViewModel by viewModels()
+  private val newsViewModel: NewsBriefViewModel by viewModels()
+  private val radarViewModel: RepoRadarViewModel by viewModels()
+  private val freebiesViewModel: FreebiesViewModel by viewModels()
 
   private var requestedTab by mutableStateOf<Int?>(null)
+  private var requestedVoiceSegment by mutableStateOf<Int?>(null)
   private var pendingTileEnable by mutableStateOf(false)
 
   private val vpnPermissionLauncher =
@@ -65,7 +80,6 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     pendingTileEnable = savedInstanceState?.getBoolean(STATE_PENDING_TILE_ENABLE, false) == true
     ServiceBridge.init(this)
-    SecurityGuards.enableAntiTapjacking(this)
 
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -76,8 +90,18 @@ class MainActivity : ComponentActivity() {
     }
 
     setContent {
-      DimTheme {
-        val settings by mainViewModel.settings.collectAsState()
+      val settings by mainViewModel.settings.collectAsState()
+      LaunchedEffect(settings.themeMode) {
+        val isLight = settings.themeMode == AppThemeMode.LIGHT
+        val barStyle =
+          if (isLight) {
+            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+          } else {
+            SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+          }
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+      }
+      DimTheme(themeMode = settings.themeMode) {
         LaunchedEffect(settings.acceptedTermsVersion, pendingTileEnable) {
           if (pendingTileEnable &&
             settings.acceptedTermsVersion >= DictationSettings.CURRENT_TERMS_VERSION
@@ -87,26 +111,37 @@ class MainActivity : ComponentActivity() {
           }
         }
 
+        var showSplash by rememberSaveable { mutableStateOf(true) }
         Surface(
           modifier = Modifier.fillMaxSize(),
           color = MaterialTheme.colorScheme.background,
         ) {
-          MainScreen(
+          Box(modifier = Modifier.fillMaxSize()) {
+            MainScreen(
             vm = mainViewModel,
             studioVm = studioViewModel,
             firewallVm = firewallViewModel,
+            marketVm = marketViewModel,
+            notesVm = notesViewModel,
+            newsVm = newsViewModel,
+            radarVm = radarViewModel,
+            freebiesVm = freebiesViewModel,
             requestedTab = requestedTab,
-            onRequestedTabConsumed = { requestedTab = null },
+            requestedVoiceSegment = requestedVoiceSegment,
+            onRequestedTabConsumed = {
+              requestedTab = null
+              requestedVoiceSegment = null
+            },
             onEnableFirewall = ::beginEnableFirewallFlow,
             onDisableFirewall = { firewallViewModel.disableFirewall() },
             onRequestBatteryExemption = {
               runCatching {
-                startActivity(BackgroundSettingsHelper.buildIgnoreBatteryOptimizationsIntent(this))
+                startActivity(BackgroundSettingsHelper.buildIgnoreBatteryOptimizationsIntent(this@MainActivity))
               }
             },
             onOpenBackgroundSettings = {
               runCatching {
-                startActivity(BackgroundSettingsHelper.buildAppLaunchSettingsIntent(this))
+                startActivity(BackgroundSettingsHelper.buildAppLaunchSettingsIntent(this@MainActivity))
               }.onFailure {
                 runCatching {
                   startActivity(
@@ -118,7 +153,12 @@ class MainActivity : ComponentActivity() {
                 }
               }
             },
-          )
+            )
+            DimSplashOverlay(
+              visible = showSplash,
+              onFinished = { showSplash = false },
+            )
+          }
         }
       }
     }
@@ -146,10 +186,15 @@ class MainActivity : ComponentActivity() {
   private fun handleLaunchIntent(intent: Intent?) {
     if (intent == null) return
 
+    if (intent.hasExtra(EXTRA_VOICE_SEGMENT)) {
+      val seg = intent.getIntExtra(EXTRA_VOICE_SEGMENT, VOICE_SEG_DICTATE)
+      intent.removeExtra(EXTRA_VOICE_SEGMENT)
+      requestedVoiceSegment = seg.coerceIn(VOICE_SEG_DICTATE, VOICE_SEG_LIBRARY)
+    }
     if (intent.hasExtra(EXTRA_OPEN_TAB)) {
       val tab = intent.getIntExtra(EXTRA_OPEN_TAB, TAB_DICTATE)
       intent.removeExtra(EXTRA_OPEN_TAB)
-      requestedTab = tab.coerceIn(TAB_DICTATE, TAB_SETTINGS)
+      requestedTab = tab.coerceIn(TAB_DICTATE, TAB_RECORD)
     }
 
     val tileToken = intent.getStringExtra(DimGuardTileService.EXTRA_TILE_ENABLE_TOKEN)
@@ -194,11 +239,19 @@ class MainActivity : ComponentActivity() {
 
   companion object {
     const val EXTRA_OPEN_TAB = "com.dim.android.extra.OPEN_TAB"
+    const val EXTRA_VOICE_SEGMENT = "com.dim.android.extra.VOICE_SEGMENT"
+    const val VOICE_SEG_DICTATE = 0
+    const val VOICE_SEG_NOTES = 1
+    const val VOICE_SEG_RECORD = 2
+    const val VOICE_SEG_LIBRARY = 3
+    const val TAB_VOICE = 0
     const val TAB_DICTATE = 0
-    const val TAB_RECORD = 1
-    const val TAB_GUARD = 2
-    const val TAB_LIBRARY = 3
-    const val TAB_SETTINGS = 4
+    const val TAB_GUARD = 1
+    const val TAB_MARKET = 2
+    const val TAB_NEWS = 3
+    const val TAB_RADAR = 4
+    const val TAB_SETTINGS = 5
+    const val TAB_RECORD = 6
     private const val STATE_PENDING_TILE_ENABLE = "state_pending_tile_enable"
   }
 }

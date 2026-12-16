@@ -4,6 +4,9 @@ import android.content.Context
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
+import com.dim.android.audio.AudioInputRouter
+import com.dim.android.audio.AudioRouteSession
+import com.dim.android.service.ServiceBridge
 import java.io.File
 import kotlin.math.sqrt
 
@@ -20,6 +23,7 @@ data class RoomRecordingResult(
 class RoomAudioRecorder(private val context: Context) {
   private val lock = Any()
   private var recorder: MediaRecorder? = null
+  private var routeSession: AudioRouteSession? = null
   private var currentFile: File? = null
   private var recording = false
   private var paused = false
@@ -48,6 +52,9 @@ class RoomAudioRecorder(private val context: Context) {
         }
 
       try {
+        val micSource = ServiceBridge.getSettingsStore(context.applicationContext).settings.value.micInputSource
+        val route = AudioInputRouter.acquireRoute(context.applicationContext, micSource)
+        routeSession = route
         mr.setAudioSource(MediaRecorder.AudioSource.MIC)
         mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
         mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -55,6 +62,9 @@ class RoomAudioRecorder(private val context: Context) {
         mr.setAudioSamplingRate(SAMPLE_RATE_HZ)
         mr.setAudioEncodingBitRate(BIT_RATE_BPS)
         mr.setOutputFile(outputFile.absolutePath)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+          route.preferredInputDevice?.let { dev -> runCatching { mr.setPreferredDevice(dev) } }
+        }
         mr.prepare()
         mr.start()
 
@@ -148,6 +158,8 @@ class RoomAudioRecorder(private val context: Context) {
         runCatching { mr.release() }
       }
 
+      runCatching { routeSession?.release() }
+      routeSession = null
       recorder = null
       currentFile = null
       recording = false
@@ -184,6 +196,8 @@ class RoomAudioRecorder(private val context: Context) {
     if (deleteFile && file != null) {
       runCatching { file.delete() }
     }
+    runCatching { routeSession?.release() }
+    routeSession = null
     recorder = null
     currentFile = null
     recording = false

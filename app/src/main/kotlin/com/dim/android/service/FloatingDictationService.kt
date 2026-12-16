@@ -193,8 +193,22 @@ class FloatingDictationService : Service() {
             Toast.LENGTH_SHORT,
           ).show()
         }
+        InsertResult.BLOCKED_CLIPBOARD_PRIVACY -> {
+          Toast.makeText(
+            this,
+            "App blocked direct input — saved in DIM History (Clipboard Privacy ON)",
+            Toast.LENGTH_SHORT,
+          ).show()
+        }
         InsertResult.NO_TARGET -> {
-          if (SecurityGuards.copySensitiveToClipboard(this, finalText)) {
+          val privacyGuard = ServiceBridge.getSettingsStore(this).settings.value.clipboardPrivacyGuard
+          if (privacyGuard) {
+            Toast.makeText(
+              this,
+              "No text field focused — saved in DIM History (Clipboard Privacy ON)",
+              Toast.LENGTH_SHORT,
+            ).show()
+          } else if (SecurityGuards.copySensitiveToClipboard(this, finalText)) {
             Toast.makeText(
               this,
               "Copied to clipboard (marked sensitive; app blocked direct paste)",

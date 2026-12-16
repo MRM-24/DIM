@@ -208,13 +208,13 @@ fun GuardTab(
                 Text(
                     text = "${uiState.visibleApps.size} apps",
                     style = MaterialTheme.typography.labelMedium,
-                    color = GlassOnSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = "Wi-Fi",
                     style = MaterialTheme.typography.labelMedium,
-                    color = GlassOnSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.width(48.dp)
                 )
@@ -222,7 +222,7 @@ fun GuardTab(
                 Text(
                     text = "Mobile",
                     style = MaterialTheme.typography.labelMedium,
-                    color = GlassOnSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.width(48.dp)
                 )
@@ -243,14 +243,14 @@ fun GuardTab(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             CircularProgressIndicator(
-                                color = GoldenEggAmber,
+                                color = MaterialTheme.colorScheme.primary,
                                 strokeWidth = 2.5.dp,
                                 modifier = Modifier.size(30.dp)
                             )
                             Text(
                                 text = "Scanning installed apps...",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = GlassOnSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -269,12 +269,12 @@ fun GuardTab(
                         Text(
                             text = "No matching apps",
                             style = MaterialTheme.typography.titleMedium,
-                            color = GlassOnSurface
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "Adjust your search query or filter selection.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = GlassOnSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -411,7 +411,7 @@ private fun FirewallHeroCard(
                 Icon(
                     imageVector = Icons.Rounded.Shield,
                     contentDescription = null,
-                    tint = if (active) EmeraldReadyDark else GoldenEggBright,
+                    tint = if (active) MaterialTheme.dimColors.readyGreen else MaterialTheme.dimColors.accentGoldBright,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -423,7 +423,7 @@ private fun FirewallHeroCard(
                     text = "Net Guard Firewall",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = GlassOnSurface,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -435,7 +435,7 @@ private fun FirewallHeroCard(
                         "Paused · Tap switch to enable"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (active) EmeraldReadyDark else GlassOnSurfaceVariant,
+                    color = if (active) MaterialTheme.dimColors.readyGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -448,10 +448,10 @@ private fun FirewallHeroCard(
                 onCheckedChange = onToggleMaster,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color(0xFF042218),
-                    checkedTrackColor = EmeraldReadyDark,
-                    checkedBorderColor = EmeraldReadyDark,
-                    uncheckedThumbColor = GlassOnSurfaceVariant,
-                    uncheckedTrackColor = GlassSurfaceHighest,
+                    checkedTrackColor = MaterialTheme.dimColors.readyGreen,
+                    checkedBorderColor = MaterialTheme.dimColors.readyGreen,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     uncheckedBorderColor = Color.White.copy(alpha = 0.20f)
                 ),
                 modifier = Modifier.semantics {
@@ -470,21 +470,21 @@ private fun FirewallHeroCard(
             ActiveNetworkType.NONE -> Icons.Rounded.WifiOff
         }
         val activeColor = if (uiState.activeNetworkBlockedCount > 0 && active) {
-            CoralErrorDark
+            MaterialTheme.colorScheme.error
         } else if (active) {
-            EmeraldReadyDark
+            MaterialTheme.dimColors.readyGreen
         } else {
-            GlassOnSurfaceVariant
+            MaterialTheme.colorScheme.onSurfaceVariant
         }
         val activeContainer = if (uiState.activeNetworkBlockedCount > 0 && active) {
-            CoralErrorDark.copy(alpha = 0.16f)
+            MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
         } else if (active) {
             dim.readyContainer
         } else {
-            GlassSurfaceHighest.copy(alpha = 0.72f)
+            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
         }
         val activeBorder = if (uiState.activeNetworkBlockedCount > 0 && active) {
-            CoralErrorDark.copy(alpha = 0.45f)
+            MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
         } else if (active) {
             dim.readyBorder
         } else {
@@ -503,9 +503,9 @@ private fun FirewallHeroCard(
             ) {
                 StatusPill(
                     text = uiState.activeNetwork.displayLabel,
-                    accentColor = if (uiState.activeNetwork == ActiveNetworkType.NONE) GlassOnSurfaceVariant else GoldenEggBright,
+                    accentColor = if (uiState.activeNetwork == ActiveNetworkType.NONE) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.dimColors.accentGoldBright,
                     containerColor = if (uiState.activeNetwork == ActiveNetworkType.NONE) {
-                        GlassSurfaceHighest.copy(alpha = 0.72f)
+                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
                     } else {
                         dim.warningContainer
                     },
@@ -527,17 +527,17 @@ private fun FirewallHeroCard(
 
                 StatusPill(
                     text = "${uiState.totalAppsWithRulesCount} rules",
-                    accentColor = GlassOnSurfaceVariant,
-                    containerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                    accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
                     borderColor = dim.cardBorderSubtle
                 )
 
                 if (uiState.timedRulesCount > 0) {
                     StatusPill(
                         text = "${uiState.timedRulesCount} timed",
-                        accentColor = GoldenEggBright,
-                        containerColor = GoldenEggAmber.copy(alpha = 0.14f),
-                        borderColor = GoldenEggAmber.copy(alpha = 0.42f)
+                        accentColor = MaterialTheme.dimColors.accentGoldBright,
+                        containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
                     )
                 }
             }
@@ -553,7 +553,7 @@ private fun FirewallHeroCard(
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
                         contentDescription = "Refresh installed apps",
-                        tint = GlassOnSurfaceVariant,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(19.dp)
                     )
                 }
@@ -566,7 +566,7 @@ private fun FirewallHeroCard(
                         Icon(
                             imageVector = Icons.Rounded.MoreVert,
                             contentDescription = "Firewall actions",
-                            tint = GlassOnSurfaceVariant,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(19.dp)
                         )
                     }
@@ -574,14 +574,14 @@ private fun FirewallHeroCard(
                     DropdownMenu(
                         expanded = overflowExpanded,
                         onDismissRequest = { overflowExpanded = false },
-                        containerColor = GlassSurfaceHighest,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, dim.cardBorderSubtle)
                     ) {
                         val itemColors = MenuDefaults.itemColors(
-                            textColor = GlassOnSurface,
-                            leadingIconColor = GlassOnSurfaceVariant,
-                            trailingIconColor = GoldenEggBright
+                            textColor = MaterialTheme.colorScheme.onSurface,
+                            leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            trailingIconColor = MaterialTheme.dimColors.accentGoldBright
                         )
                         DropdownMenuItem(
                             text = { Text("Set Timer on Blocked Apps") },
@@ -620,9 +620,9 @@ private fun FirewallHeroCard(
                                     checked = uiState.showSystemApps,
                                     onCheckedChange = null,
                                     colors = CheckboxDefaults.colors(
-                                        checkedColor = GoldenEggAmber,
+                                        checkedColor = MaterialTheme.colorScheme.primary,
                                         checkmarkColor = Color(0xFF1D1300),
-                                        uncheckedColor = GlassOnSurfaceVariant
+                                        uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 )
                             },
@@ -638,9 +638,9 @@ private fun FirewallHeroCard(
                                     checked = uiState.autoStartOnBoot,
                                     onCheckedChange = null,
                                     colors = CheckboxDefaults.colors(
-                                        checkedColor = GoldenEggAmber,
+                                        checkedColor = MaterialTheme.colorScheme.primary,
                                         checkmarkColor = Color(0xFF1D1300),
-                                        uncheckedColor = GlassOnSurfaceVariant
+                                        uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 )
                             },
@@ -687,7 +687,7 @@ private fun BackgroundProtectionGlassCard(
     GlassCard(
         cornerRadius = 20.dp,
         highlighted = true,
-        highlightColor = GoldenEggAmber,
+        highlightColor = MaterialTheme.colorScheme.primary,
         contentPadding = PaddingValues(16.dp)
     ) {
         Row(
@@ -697,7 +697,7 @@ private fun BackgroundProtectionGlassCard(
             Icon(
                 imageVector = Icons.Rounded.BatteryChargingFull,
                 contentDescription = null,
-                tint = GoldenEggBright,
+                tint = MaterialTheme.dimColors.accentGoldBright,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
@@ -705,7 +705,7 @@ private fun BackgroundProtectionGlassCard(
                 text = "Keep Guard Active in Background",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = GlassOnSurface,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
             IconButton(
@@ -715,7 +715,7 @@ private fun BackgroundProtectionGlassCard(
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = "Dismiss battery recommendation",
-                    tint = GlassOnSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -724,7 +724,7 @@ private fun BackgroundProtectionGlassCard(
         Text(
             text = "Exempt DIM from battery optimization and allow manual background/auto-start launch so the OS does not pause Net Guard while the screen is off.",
             style = MaterialTheme.typography.bodySmall,
-            color = GlassOnSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(12.dp))
         Row(
@@ -736,7 +736,7 @@ private fun BackgroundProtectionGlassCard(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GoldenEggAmber,
+                    containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = Color(0xFF1D1300)
                 ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
@@ -753,7 +753,7 @@ private fun BackgroundProtectionGlassCard(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, dim.cardBorderSubtle),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = GlassOnSurface),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Text(
@@ -777,18 +777,18 @@ private fun GlassSearchField(
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
         shape = RoundedCornerShape(18.dp),
-        textStyle = MaterialTheme.typography.bodyMedium.copy(color = GlassOnSurface),
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
         placeholder = {
             Text(
                 text = "Search apps or package ID",
-                color = GlassOnSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         },
         leadingIcon = {
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
-                tint = GlassOnSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         },
         trailingIcon = {
@@ -797,19 +797,19 @@ private fun GlassSearchField(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Clear search",
-                        tint = GlassOnSurfaceVariant
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         },
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
-            unfocusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.50f),
-            focusedBorderColor = GoldenEggAmber,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.50f),
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
             unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
-            cursorColor = GoldenEggBright,
-            focusedTextColor = GlassOnSurface,
-            unfocusedTextColor = GlassOnSurface
+            cursorColor = MaterialTheme.dimColors.accentGoldBright,
+            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
         )
     )
 }
@@ -835,16 +835,16 @@ private fun GlassFilterChipsRow(
             }
             val shape = RoundedCornerShape(50)
             val bgColor = if (selected) {
-                GoldenEggAmber.copy(alpha = 0.22f)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
             } else {
-                GlassSurfaceHighest.copy(alpha = 0.55f)
+                MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
             }
             val borderColor = if (selected) {
-                GoldenEggBright.copy(alpha = 0.65f)
+                MaterialTheme.dimColors.accentGoldBright.copy(alpha = 0.65f)
             } else {
                 Color.White.copy(alpha = 0.14f)
             }
-            val contentColor = if (selected) GoldenEggBright else GlassOnSurfaceVariant
+            val contentColor = if (selected) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant
 
             Row(
                 modifier = Modifier
@@ -860,7 +860,7 @@ private fun GlassFilterChipsRow(
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = null,
-                        tint = GoldenEggBright,
+                        tint = MaterialTheme.dimColors.accentGoldBright,
                         modifier = Modifier.size(15.dp)
                     )
                 }
@@ -912,7 +912,7 @@ private fun GlassAppRuleRow(
                             text = item.app.label,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
-                            color = GlassOnSurface,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -922,7 +922,7 @@ private fun GlassAppRuleRow(
                             Text(
                                 text = "· System",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = GoldenEggBright.copy(alpha = 0.85f)
+                                color = MaterialTheme.dimColors.accentGoldBright.copy(alpha = 0.85f)
                             )
                         }
                     }
@@ -930,7 +930,7 @@ private fun GlassAppRuleRow(
                     Text(
                         text = item.app.packageName,
                         style = packageTextStyle,
-                        color = GlassOnSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -996,7 +996,7 @@ private fun GlassAppRuleRow(
                     Text(
                         text = statusLabel,
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (hasTimer) GoldenEggBright else GlassOnSurfaceVariant,
+                        color = if (hasTimer) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -1006,14 +1006,14 @@ private fun GlassAppRuleRow(
                         onClick = { onOpenTimer(item) },
                         shape = RoundedCornerShape(10.dp),
                         color = if (hasTimer) {
-                            GoldenEggAmber.copy(alpha = 0.16f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                         } else {
-                            GlassSurfaceHighest.copy(alpha = 0.72f)
+                            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
                         },
                         border = BorderStroke(
                             width = 1.dp,
                             color = if (hasTimer) {
-                                GoldenEggAmber.copy(alpha = 0.5f)
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
                             } else {
                                 dim.cardBorderSubtle
                             }
@@ -1026,7 +1026,7 @@ private fun GlassAppRuleRow(
                             Icon(
                                 imageVector = Icons.Rounded.Timer,
                                 contentDescription = null,
-                                tint = if (hasTimer) GoldenEggBright else GlassOnSurfaceVariant,
+                                tint = if (hasTimer) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
@@ -1034,7 +1034,7 @@ private fun GlassAppRuleRow(
                                 text = if (hasTimer) "Edit Timer" else "Set Timer",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
-                                color = if (hasTimer) GoldenEggBright else GlassOnSurfaceVariant
+                                color = if (hasTimer) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -1054,16 +1054,16 @@ private fun NetworkRuleToggleButton(
     onToggle: (String) -> Unit
 ) {
     val containerColor = if (blocked) {
-        CoralErrorDark.copy(alpha = 0.22f)
+        MaterialTheme.colorScheme.error.copy(alpha = 0.22f)
     } else {
-        GlassSurfaceHighest.copy(alpha = 0.72f)
+        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
     }
     val borderColor = if (blocked) {
-        CoralErrorDark.copy(alpha = 0.62f)
+        MaterialTheme.colorScheme.error.copy(alpha = 0.62f)
     } else {
-        EmeraldReadyDark.copy(alpha = 0.30f)
+        MaterialTheme.dimColors.readyGreen.copy(alpha = 0.30f)
     }
-    val iconTint = if (blocked) CoralErrorDark else EmeraldReadyDark
+    val iconTint = if (blocked) MaterialTheme.colorScheme.error else MaterialTheme.dimColors.readyGreen
 
     Box(
         modifier = ToggleButtonSizeModifier
@@ -1110,14 +1110,14 @@ private fun ResetRulesGlassDialog(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(CoralErrorDark.copy(alpha = 0.18f))
-                            .border(1.dp, CoralErrorDark.copy(alpha = 0.45f), CircleShape),
+                            .background(MaterialTheme.colorScheme.error.copy(alpha = 0.18f))
+                            .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Shield,
                             contentDescription = null,
-                            tint = CoralErrorDark,
+                            tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1125,14 +1125,14 @@ private fun ResetRulesGlassDialog(
                         text = "Reset all firewall rules?",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = GlassOnSurface
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
                 Text(
                     text = "This clears every Wi-Fi and Mobile Data block rule and restores default Net Guard preferences.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GlassOnSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Row(
@@ -1142,7 +1142,7 @@ private fun ResetRulesGlassDialog(
                     TextButton(onClick = onDismiss) {
                         Text(
                             text = "Cancel",
-                            color = GlassOnSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1150,7 +1150,7 @@ private fun ResetRulesGlassDialog(
                         onClick = onConfirmReset,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = CoralErrorDark,
+                            containerColor = MaterialTheme.colorScheme.error,
                             contentColor = Color(0xFF2E040B)
                         )
                     ) {
@@ -1203,17 +1203,18 @@ private fun FirewallBlockTimerDialog(
             modifier = Modifier.fillMaxWidth(0.92f),
             cornerRadius = 26.dp
         ) {
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
                     .padding(20.dp)
             ) {
+              item {
+                Column(modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.Timer,
                         contentDescription = null,
-                        tint = GoldenEggBright,
+                        tint = MaterialTheme.dimColors.accentGoldBright,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -1221,7 +1222,7 @@ private fun FirewallBlockTimerDialog(
                         text = title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = GlassOnSurface
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
@@ -1229,7 +1230,7 @@ private fun FirewallBlockTimerDialog(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = GlassOnSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 if (existingStatusText != null) {
@@ -1237,7 +1238,7 @@ private fun FirewallBlockTimerDialog(
                     Text(
                         text = existingStatusText,
                         style = MaterialTheme.typography.labelMedium,
-                        color = GoldenEggBright
+                        color = MaterialTheme.dimColors.accentGoldBright
                     )
                 }
 
@@ -1246,7 +1247,7 @@ private fun FirewallBlockTimerDialog(
                     Text(
                         text = "Networks to block",
                         style = MaterialTheme.typography.labelMedium,
-                        color = GlassOnSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
@@ -1291,7 +1292,7 @@ private fun FirewallBlockTimerDialog(
                 Text(
                     text = "Auto-unlock duration",
                     style = MaterialTheme.typography.labelMedium,
-                    color = GlassOnSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 FlowRow(
@@ -1327,20 +1328,20 @@ private fun FirewallBlockTimerDialog(
                         {
                             Text(
                                 text = "Enter a duration between 1 and 1440 minutes",
-                                color = CoralErrorDark
+                                color = MaterialTheme.colorScheme.error
                             )
                         }
                     } else {
                         null
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = GoldenEggAmber,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = dim.cardBorderSubtle,
-                        focusedLabelColor = GoldenEggBright,
-                        unfocusedLabelColor = GlassOnSurfaceVariant,
-                        focusedTextColor = GlassOnSurface,
-                        unfocusedTextColor = GlassOnSurface,
-                        cursorColor = GoldenEggBright
+                        focusedLabelColor = MaterialTheme.dimColors.accentGoldBright,
+                        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        cursorColor = MaterialTheme.dimColors.accentGoldBright
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1354,7 +1355,7 @@ private fun FirewallBlockTimerDialog(
                     TextButton(onClick = onDismiss) {
                         Text(
                             text = "Cancel",
-                            color = GlassOnSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1366,7 +1367,7 @@ private fun FirewallBlockTimerDialog(
                         enabled = customValid && effectiveMinutes != null && (!showNetworkSelector || applyWifi || applyMobile),
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GoldenEggAmber,
+                            containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = Color(0xFF1A1200)
                         )
                     ) {
@@ -1376,6 +1377,8 @@ private fun FirewallBlockTimerDialog(
                         )
                     }
                 }
+                            }
+              }
             }
         }
     }
@@ -1394,14 +1397,14 @@ private fun TimerChoiceChip(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
         color = if (selected) {
-            GoldenEggAmber.copy(alpha = 0.20f)
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
         } else {
-            GlassSurfaceHighest.copy(alpha = 0.72f)
+            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
         },
         border = BorderStroke(
             width = 1.dp,
             color = if (selected) {
-                GoldenEggAmber.copy(alpha = 0.65f)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
             } else {
                 dim.cardBorderSubtle
             }
@@ -1415,7 +1418,7 @@ private fun TimerChoiceChip(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (selected) GoldenEggBright else GlassOnSurface,
+                color = if (selected) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 maxLines = 1
             )

@@ -23,6 +23,7 @@ import java.util.Locale
 enum class InsertResult {
   INSERTED,
   BLOCKED_PASSWORD,
+  BLOCKED_CLIPBOARD_PRIVACY,
   NO_TARGET,
 }
 

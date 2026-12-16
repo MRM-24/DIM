@@ -35,7 +35,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -87,6 +88,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.dim.android.data.AppFrictionStats
 import com.dim.android.data.DictationSettings
+import com.dim.android.data.FocusScheduleHelper
+import java.util.Calendar
 import com.dim.android.data.FrictionResetCycle
 import com.dim.android.data.FrictionWellbeingState
 import com.dim.android.firewall.model.InstalledApp
@@ -133,6 +136,7 @@ fun MindfulFrictionTab(
     onSelectCommonDistractingApps: (Set<String>) -> Unit,
     onClearFrictionApps: () -> Unit,
     onSetFrictionWaitSeconds: (Int) -> Unit,
+    onSetFocusSchedule: (Boolean, Int, Int, Int) -> Unit = { _, _, _, _ -> },
     onSetFrictionCooldownMinutes: (Int) -> Unit,
     onAddFrictionPrompt: (String) -> Unit,
     onRemoveFrictionPrompt: (String) -> Unit,
@@ -229,6 +233,13 @@ fun MindfulFrictionTab(
             )
         }
 
+        item(key = "friction_focus_schedule", contentType = "friction_focus_schedule") {
+            FocusScheduleCard(
+                settings = settings,
+                onSetFocusSchedule = onSetFocusSchedule,
+            )
+        }
+
         item(key = "friction_prompts", contentType = "friction_prompts") {
             FrictionPromptDeckCard(
                 prompts = settings.frictionPrompts,
@@ -282,14 +293,14 @@ fun MindfulFrictionTab(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             CircularProgressIndicator(
-                                color = GoldenEggAmber,
+                                color = MaterialTheme.colorScheme.primary,
                                 strokeWidth = 2.5.dp,
                                 modifier = Modifier.size(30.dp)
                             )
                             Text(
                                 text = "Scanning installed apps...",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = GlassOnSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -308,7 +319,7 @@ fun MindfulFrictionTab(
                         Text(
                             text = "No matching apps",
                             style = MaterialTheme.typography.titleMedium,
-                            color = GlassOnSurface
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = if (appFilter == FrictionAppFilter.SELECTED && settings.frictionTargetApps.isEmpty()) {
@@ -317,7 +328,7 @@ fun MindfulFrictionTab(
                                 "Adjust your search query or filter selection."
                             },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = GlassOnSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -437,7 +448,7 @@ private fun FrictionHeroCard(
                 Icon(
                     imageVector = Icons.Rounded.HourglassTop,
                     contentDescription = null,
-                    tint = if (enabled) EmeraldReadyDark else GoldenEggBright,
+                    tint = if (enabled) MaterialTheme.dimColors.readyGreen else MaterialTheme.dimColors.accentGoldBright,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -449,7 +460,7 @@ private fun FrictionHeroCard(
                     text = "App Launch Friction",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = GlassOnSurface,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -461,7 +472,7 @@ private fun FrictionHeroCard(
                         "Paused · ${settings.frictionTargetApps.size} apps selected"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (enabled) EmeraldReadyDark else GlassOnSurfaceVariant,
+                    color = if (enabled) MaterialTheme.dimColors.readyGreen else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -474,10 +485,10 @@ private fun FrictionHeroCard(
                 onCheckedChange = onToggleFrictionEnabled,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color(0xFF042218),
-                    checkedTrackColor = EmeraldReadyDark,
-                    checkedBorderColor = EmeraldReadyDark,
-                    uncheckedThumbColor = GlassOnSurfaceVariant,
-                    uncheckedTrackColor = GlassSurfaceHighest,
+                    checkedTrackColor = MaterialTheme.dimColors.readyGreen,
+                    checkedBorderColor = MaterialTheme.dimColors.readyGreen,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     uncheckedBorderColor = Color.White.copy(alpha = 0.20f)
                 ),
                 modifier = Modifier.semantics {
@@ -497,27 +508,27 @@ private fun FrictionHeroCard(
         ) {
             StatusPill(
                 text = "$frictionBlockedCount paused",
-                accentColor = if (enabled) EmeraldReadyDark else GlassOnSurfaceVariant,
-                containerColor = if (enabled) dim.readyContainer else GlassSurfaceHighest.copy(alpha = 0.72f),
+                accentColor = if (enabled) MaterialTheme.dimColors.readyGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                containerColor = if (enabled) dim.readyContainer else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
                 borderColor = if (enabled) dim.readyBorder else dim.cardBorderSubtle,
                 showDot = enabled
             )
             StatusPill(
                 text = "$frictionProceededCount proceeded",
-                accentColor = GoldenEggBright,
+                accentColor = MaterialTheme.dimColors.accentGoldBright,
                 containerColor = dim.warningContainer,
                 borderColor = dim.warningBorder
             )
             StatusPill(
                 text = "${settings.frictionWaitSeconds}s wait · ${settings.frictionCooldownMinutes}m pass",
-                accentColor = GlassOnSurfaceVariant,
-                containerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                accentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
                 borderColor = dim.cardBorderSubtle
             )
             if (usageAccessGranted) {
                 StatusPill(
                     text = "Exact System Usage Active",
-                    accentColor = EmeraldReadyDark,
+                    accentColor = MaterialTheme.dimColors.readyGreen,
                     containerColor = dim.readyContainer,
                     borderColor = dim.readyBorder,
                     icon = Icons.Rounded.VerifiedUser
@@ -530,8 +541,8 @@ private fun FrictionHeroCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(EmeraldReadyDark.copy(alpha = 0.10f))
-                .border(1.dp, EmeraldReadyDark.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
+                .background(MaterialTheme.dimColors.readyGreen.copy(alpha = 0.10f))
+                .border(1.dp, MaterialTheme.dimColors.readyGreen.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -539,13 +550,13 @@ private fun FrictionHeroCard(
             Icon(
                 imageVector = Icons.Rounded.VerifiedUser,
                 contentDescription = null,
-                tint = EmeraldReadyDark,
+                tint = MaterialTheme.dimColors.readyGreen,
                 modifier = Modifier.size(16.dp)
             )
             Text(
                 text = "100% on-device: checks foreground package only; zero background network calls",
                 style = MaterialTheme.typography.labelSmall,
-                color = GlassOnSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -619,7 +630,7 @@ private fun DigitalWellbeingStreakCard(
                 text = "Digital Wellbeing & Streaks",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = GlassOnSurface,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.CenterVertically)
             )
 
@@ -630,7 +641,7 @@ private fun DigitalWellbeingStreakCard(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(GlassSurfaceHigh.copy(alpha = 0.8f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f))
                         .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(50))
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -641,11 +652,11 @@ private fun DigitalWellbeingStreakCard(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(
-                                    if (selected) GoldenEggAmber.copy(alpha = 0.24f) else Color.Transparent
+                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else Color.Transparent
                                 )
                                 .border(
                                     width = 1.dp,
-                                    color = if (selected) GoldenEggBright.copy(alpha = 0.55f) else Color.Transparent,
+                                    color = if (selected) MaterialTheme.dimColors.accentGoldBright.copy(alpha = 0.55f) else Color.Transparent,
                                     shape = RoundedCornerShape(50)
                                 )
                                 .clickable(role = Role.Tab) { onSetResetCycle(cycle) }
@@ -656,7 +667,7 @@ private fun DigitalWellbeingStreakCard(
                                 text = cycle.label,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) GoldenEggBright else GlassOnSurfaceVariant,
+                                color = if (selected) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
                         }
@@ -666,7 +677,7 @@ private fun DigitalWellbeingStreakCard(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(GlassSurfaceHighest.copy(alpha = 0.65f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f))
                         .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(50))
                         .clickable(role = Role.Button, onClick = onRequestReset)
                         .padding(horizontal = 9.dp, vertical = 5.dp),
@@ -676,14 +687,14 @@ private fun DigitalWellbeingStreakCard(
                     Icon(
                         imageVector = Icons.Rounded.RestartAlt,
                         contentDescription = null,
-                        tint = GlassOnSurfaceVariant,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(13.dp)
                     )
                     Text(
                         text = "Reset",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
-                        color = GlassOnSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
                 }
@@ -707,14 +718,25 @@ private fun DigitalWellbeingStreakCard(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = "🔥 ${wellbeingState.currentStreak} Resist Streak",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = if (hasStreak) EmeraldReadyDark else GoldenEggBright,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.LocalFireDepartment,
+                    contentDescription = "Resist streak",
+                    tint = if (hasStreak) MaterialTheme.dimColors.readyGreen else MaterialTheme.dimColors.accentGoldBright,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "${wellbeingState.currentStreak} Resist Streak",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (hasStreak) MaterialTheme.dimColors.readyGreen else MaterialTheme.dimColors.accentGoldBright,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -723,20 +745,20 @@ private fun DigitalWellbeingStreakCard(
             ) {
                 StatusPill(
                     text = "Best: ${wellbeingState.bestStreak}",
-                    accentColor = GoldenEggBright,
-                    containerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                    accentColor = MaterialTheme.dimColors.accentGoldBright,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
                     borderColor = dim.warningBorder
                 )
                 StatusPill(
                     text = "Focus Rate: ${wellbeingState.focusRatePercent}%",
-                    accentColor = if (wellbeingState.focusRatePercent >= 50) EmeraldReadyDark else GoldenEggBright,
-                    containerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                    accentColor = if (wellbeingState.focusRatePercent >= 50) MaterialTheme.dimColors.readyGreen else MaterialTheme.dimColors.accentGoldBright,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
                     borderColor = if (wellbeingState.focusRatePercent >= 50) dim.readyBorder else dim.warningBorder
                 )
                 StatusPill(
                     text = "~${formatMinutesSaved(wellbeingState.estimatedMinutesSaved)} reclaimed",
-                    accentColor = GlassOnSurface,
-                    containerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
+                    accentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
                     borderColor = dim.cardBorderSubtle
                 )
             }
@@ -750,8 +772,8 @@ private fun DigitalWellbeingStreakCard(
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(50)),
-            color = if (wellbeingState.focusRatePercent >= 50) EmeraldReadyDark else GoldenEggAmber,
-            trackColor = GlassSurfaceHighest,
+            color = if (wellbeingState.focusRatePercent >= 50) MaterialTheme.dimColors.readyGreen else MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             strokeCap = StrokeCap.Round,
         )
 
@@ -761,19 +783,19 @@ private fun DigitalWellbeingStreakCard(
             text = "Resisted ${wellbeingState.totalResisted} of ${wellbeingState.totalAttempts} tracked app opens this $cycleUnit",
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.SemiBold,
-            color = GlassOnSurface
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = encouragingCopy,
             style = MaterialTheme.typography.bodySmall,
-            color = if (wellbeingState.totalResisted > 0) EmeraldReadyDark else GlassOnSurfaceVariant
+            color = if (wellbeingState.totalResisted > 0) MaterialTheme.dimColors.readyGreen else MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = resetScheduleText,
             style = MaterialTheme.typography.labelSmall,
-            color = GlassOnSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         if (sortedAppStats.isNotEmpty()) {
@@ -790,14 +812,14 @@ private fun DigitalWellbeingStreakCard(
                     text = "Per-App Breakdown",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = GlassOnSurface
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 if (sortedAppStats.size > 5) {
                     Text(
                         text = if (showAllAppStats) "Show top 5" else "Show all (${sortedAppStats.size})",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = GoldenEggBright,
+                        color = MaterialTheme.dimColors.accentGoldBright,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { showAllAppStats = !showAllAppStats }
@@ -828,7 +850,7 @@ private fun DigitalWellbeingStreakCard(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(GlassSurfaceHighest.copy(alpha = 0.65f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f))
                         .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(50))
                         .clickable(role = Role.Button) {
                             runCatching { context.startActivity(phoneWellbeingIntent) }
@@ -842,13 +864,13 @@ private fun DigitalWellbeingStreakCard(
                         text = "Open Phone Wellbeing",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = GoldenEggBright,
+                        color = MaterialTheme.dimColors.accentGoldBright,
                         maxLines = 1
                     )
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = null,
-                        tint = GoldenEggBright,
+                        tint = MaterialTheme.dimColors.accentGoldBright,
                         modifier = Modifier.size(13.dp)
                     )
                 }
@@ -871,7 +893,7 @@ private fun WellbeingAppStatRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(GlassSurfaceHighest.copy(alpha = 0.45f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f))
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -887,7 +909,7 @@ private fun WellbeingAppStatRow(
                 text = stat.appLabel,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
-                color = GlassOnSurface,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -895,7 +917,7 @@ private fun WellbeingAppStatRow(
             Text(
                 text = "Tried ${stat.attempts} · Resisted ${stat.resisted} · ${stat.currentStreak} streak",
                 style = MaterialTheme.typography.labelSmall,
-                color = GlassOnSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -910,9 +932,9 @@ private fun WellbeingAppStatRow(
                     text = todayText,
                     style = MaterialTheme.typography.labelSmall,
                     color = if (limitMinutes > 0 && usedMs >= limitMinutes * 60_000L) {
-                        CoralErrorDark
+                        MaterialTheme.colorScheme.error
                     } else {
-                        GoldenEggBright.copy(alpha = 0.9f)
+                        MaterialTheme.dimColors.accentGoldBright.copy(alpha = 0.9f)
                     },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -925,15 +947,15 @@ private fun WellbeingAppStatRow(
                     .fillMaxWidth()
                     .height(4.dp)
                     .clip(RoundedCornerShape(50)),
-                color = if (highResist) EmeraldReadyDark else GoldenEggAmber,
-                trackColor = GlassSurfaceHighest,
+                color = if (highResist) MaterialTheme.dimColors.readyGreen else MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 strokeCap = StrokeCap.Round,
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
         StatusPill(
             text = "${stat.resistRatePercent}%",
-            accentColor = if (highResist) EmeraldReadyDark else GoldenEggBright,
+            accentColor = if (highResist) MaterialTheme.dimColors.readyGreen else MaterialTheme.dimColors.accentGoldBright,
             containerColor = if (highResist) dim.readyContainer else dim.warningContainer,
             borderColor = if (highResist) dim.readyBorder else dim.warningBorder
         )
@@ -952,29 +974,29 @@ private fun UsageAccessTimingCard(
             Icon(
                 imageVector = Icons.Rounded.Timer,
                 contentDescription = null,
-                tint = GoldenEggBright,
+                tint = MaterialTheme.dimColors.accentGoldBright,
                 modifier = Modifier.size(20.dp)
             )
             Text(
                 text = "Daily App Timing Mode",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = GlassOnSurface
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "Using local timer while screen is on. Grant Usage Access for exact system-wide daily app time (optional).",
             style = MaterialTheme.typography.bodySmall,
-            color = GlassOnSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(10.dp))
         OutlinedButton(
             onClick = onOpenUsageAccessSettings,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, GoldenEggAmber.copy(alpha = 0.50f)),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldenEggBright)
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.50f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.dimColors.accentGoldBright)
         ) {
             Icon(
                 imageVector = Icons.Rounded.Timer,
@@ -1019,13 +1041,14 @@ private fun DailyLimitPickerDialog(
         GlassDialogSurface(
             modifier = Modifier.fillMaxWidth(0.92f)
         ) {
-            Column(
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
                     .padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+              item {
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1034,14 +1057,14 @@ private fun DailyLimitPickerDialog(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(GoldenEggAmber.copy(alpha = 0.18f))
-                            .border(1.dp, GoldenEggBright.copy(alpha = 0.45f), CircleShape),
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                            .border(1.dp, MaterialTheme.dimColors.accentGoldBright.copy(alpha = 0.45f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Timer,
                             contentDescription = null,
-                            tint = GoldenEggBright,
+                            tint = MaterialTheme.dimColors.accentGoldBright,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1049,7 +1072,7 @@ private fun DailyLimitPickerDialog(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = GlassOnSurface,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1058,7 +1081,7 @@ private fun DailyLimitPickerDialog(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = GlassOnSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 FlowRow(
@@ -1092,11 +1115,11 @@ private fun DailyLimitPickerDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = GlassOnSurface),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     placeholder = {
                         Text(
                             text = "Custom minutes (1–720)",
-                            color = GlassOnSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },
                     isError = !customValid,
@@ -1104,20 +1127,20 @@ private fun DailyLimitPickerDialog(
                         {
                             Text(
                                 text = "Enter 1 to 720 minutes, or choose Always 0m",
-                                color = CoralErrorDark
+                                color = MaterialTheme.colorScheme.error
                             )
                         }
                     } else {
                         null
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
-                        unfocusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.50f),
-                        focusedBorderColor = GoldenEggAmber,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.50f),
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = dim.cardBorderSubtle,
-                        cursorColor = GoldenEggBright,
-                        focusedTextColor = GlassOnSurface,
-                        unfocusedTextColor = GlassOnSurface
+                        cursorColor = MaterialTheme.dimColors.accentGoldBright,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
 
@@ -1128,7 +1151,7 @@ private fun DailyLimitPickerDialog(
                     TextButton(onClick = onDismiss) {
                         Text(
                             text = "Cancel",
-                            color = GlassOnSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1139,13 +1162,15 @@ private fun DailyLimitPickerDialog(
                         enabled = resolvedMinutes != null,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GoldenEggAmber,
+                            containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = Color(0xFF1D1300)
                         )
                     ) {
                         Text("Apply", fontWeight = FontWeight.SemiBold)
                     }
                 }
+                            }
+              }
             }
         }
     }
@@ -1202,14 +1227,14 @@ private fun ResetWellbeingStatsGlassDialog(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(GoldenEggAmber.copy(alpha = 0.18f))
-                            .border(1.dp, GoldenEggBright.copy(alpha = 0.45f), CircleShape),
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                            .border(1.dp, MaterialTheme.dimColors.accentGoldBright.copy(alpha = 0.45f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.RestartAlt,
                             contentDescription = null,
-                            tint = GoldenEggBright,
+                            tint = MaterialTheme.dimColors.accentGoldBright,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1217,14 +1242,14 @@ private fun ResetWellbeingStatsGlassDialog(
                         text = "Reset wellbeing streak?",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = GlassOnSurface
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
                 Text(
                     text = "This clears your current $cycleLabel resist streak, focus rate, and per-app attempt counts on this device.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = GlassOnSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Row(
@@ -1234,7 +1259,7 @@ private fun ResetWellbeingStatsGlassDialog(
                     TextButton(onClick = onDismiss) {
                         Text(
                             text = "Cancel",
-                            color = GlassOnSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1242,7 +1267,7 @@ private fun ResetWellbeingStatsGlassDialog(
                         onClick = onConfirmReset,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = CoralErrorDark,
+                            containerColor = MaterialTheme.colorScheme.error,
                             contentColor = Color(0xFF2E040B)
                         )
                     ) {
@@ -1293,7 +1318,7 @@ private fun FrictionAccessibilityCard(
     GlassCard(
         cornerRadius = 20.dp,
         highlighted = true,
-        highlightColor = GoldenEggAmber
+        highlightColor = MaterialTheme.colorScheme.primary
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1302,21 +1327,21 @@ private fun FrictionAccessibilityCard(
             Icon(
                 imageVector = Icons.Rounded.AccessibilityNew,
                 contentDescription = null,
-                tint = GoldenEggBright,
+                tint = MaterialTheme.dimColors.accentGoldBright,
                 modifier = Modifier.size(20.dp)
             )
             Text(
                 text = "Accessibility Service Required",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = GlassOnSurface
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "Enable DIM Accessibility so Mindful Friction can detect when you open one of your selected distracting apps.",
             style = MaterialTheme.typography.bodySmall,
-            color = GlassOnSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(12.dp))
         Button(
@@ -1324,7 +1349,7 @@ private fun FrictionAccessibilityCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = GoldenEggAmber,
+                containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color(0xFF1D1300)
             )
         ) {
@@ -1351,7 +1376,7 @@ private fun FrictionTimingCard(
             text = "Wait Delay",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = GlassOnSurface
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(8.dp))
         FlowRow(
@@ -1373,7 +1398,7 @@ private fun FrictionTimingCard(
             text = "Pass Duration",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = GlassOnSurface
+            color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(8.dp))
         FlowRow(
@@ -1416,20 +1441,20 @@ private fun FrictionPromptDeckCard(
                     text = "Sarcastic Prompt Deck",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = GlassOnSurface,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "${prompts.size} active local prompts",
                     style = MaterialTheme.typography.bodySmall,
-                    color = GlassOnSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(GlassSurfaceHighest.copy(alpha = 0.72f))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f))
                     .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(50))
                     .clickable { expanded = !expanded }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1439,13 +1464,13 @@ private fun FrictionPromptDeckCard(
                 Text(
                     text = if (expanded) "Hide" else "Preview",
                     style = MaterialTheme.typography.labelSmall,
-                    color = GoldenEggBright,
+                    color = MaterialTheme.dimColors.accentGoldBright,
                     fontWeight = FontWeight.SemiBold
                 )
                 Icon(
                     imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                     contentDescription = null,
-                    tint = GoldenEggBright,
+                    tint = MaterialTheme.dimColors.accentGoldBright,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -1455,9 +1480,9 @@ private fun FrictionPromptDeckCard(
             Spacer(modifier = Modifier.height(10.dp))
             if (prompts.isEmpty()) {
                 Text(
-                    text = "No custom prompts left — built-in fallback reminder will be used.",
+                    text = "No custom prompts left: built-in fallback reminder will be used.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = GlassOnSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1466,7 +1491,7 @@ private fun FrictionPromptDeckCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(GlassSurfaceHighest.copy(alpha = 0.55f))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f))
                                 .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
                                 .padding(start = 10.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -1474,7 +1499,7 @@ private fun FrictionPromptDeckCard(
                             Text(
                                 text = "${idx + 1}. $prompt",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = GlassOnSurface,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(
@@ -1484,7 +1509,7 @@ private fun FrictionPromptDeckCard(
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
                                     contentDescription = "Remove prompt",
-                                    tint = GlassOnSurfaceVariant,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -1501,21 +1526,21 @@ private fun FrictionPromptDeckCard(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = GlassOnSurface),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
             placeholder = {
                 Text(
                     text = "Add your own biting reminder...",
-                    color = GlassOnSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
-                unfocusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.50f),
-                focusedBorderColor = GoldenEggAmber,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.50f),
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
-                cursorColor = GoldenEggBright,
-                focusedTextColor = GlassOnSurface,
-                unfocusedTextColor = GlassOnSurface
+                cursorColor = MaterialTheme.dimColors.accentGoldBright,
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
             )
         )
 
@@ -1532,10 +1557,10 @@ private fun FrictionPromptDeckCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = GlassSurfaceHighest,
-                contentColor = GoldenEggBright
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.dimColors.accentGoldBright
             ),
-            border = BorderStroke(1.dp, GoldenEggAmber.copy(alpha = 0.45f))
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
         ) {
             Icon(
                 imageVector = Icons.Rounded.Add,
@@ -1555,7 +1580,7 @@ private fun FrictionPromptDeckCard(
                 onClick = onResetPrompts,
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, dim.cardBorderSubtle),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = GlassOnSurface),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Text("Reset", maxLines = 1)
@@ -1566,7 +1591,7 @@ private fun FrictionPromptDeckCard(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GoldenEggAmber,
+                    containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = Color(0xFF1D1300)
                 ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
@@ -1586,7 +1611,7 @@ private fun FrictionPromptDeckCard(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = Icons.Rounded.Tune,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -1624,18 +1649,18 @@ private fun FrictionAppControlsSection(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(18.dp),
-            textStyle = MaterialTheme.typography.bodyMedium.copy(color = GlassOnSurface),
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
             placeholder = {
                 Text(
                     text = "Search apps to guard",
-                    color = GlassOnSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = null,
-                    tint = GlassOnSurfaceVariant
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             trailingIcon = {
@@ -1644,19 +1669,19 @@ private fun FrictionAppControlsSection(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = "Clear search",
-                            tint = GlassOnSurfaceVariant
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.72f),
-                unfocusedContainerColor = GlassSurfaceHighest.copy(alpha = 0.50f),
-                focusedBorderColor = GoldenEggAmber,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.50f),
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
-                cursorColor = GoldenEggBright,
-                focusedTextColor = GlassOnSurface,
-                unfocusedTextColor = GlassOnSurface
+                cursorColor = MaterialTheme.dimColors.accentGoldBright,
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
             )
         )
 
@@ -1684,12 +1709,12 @@ private fun FrictionAppControlsSection(
                 onClick = onSelectSocialVideo,
                 enabled = hasInstalledApps,
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, GoldenEggAmber.copy(alpha = 0.45f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldenEggBright),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.dimColors.accentGoldBright),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
+                    imageVector = Icons.Rounded.Tune,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp)
                 )
@@ -1706,8 +1731,8 @@ private fun FrictionAppControlsSection(
                 OutlinedButton(
                     onClick = onOpenBulkLimitDialog,
                     shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, GoldenEggAmber.copy(alpha = 0.45f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldenEggBright),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.dimColors.accentGoldBright),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Icon(
@@ -1731,10 +1756,10 @@ private fun FrictionAppControlsSection(
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(
                     1.dp,
-                    if (selectedCount > 0) CoralErrorDark.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.12f)
+                    if (selectedCount > 0) MaterialTheme.colorScheme.error.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.12f)
                 ),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = if (selectedCount > 0) CoralErrorDark else GlassOnSurfaceVariant
+                    contentColor = if (selectedCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
@@ -1763,12 +1788,12 @@ private fun FrictionAppControlsSection(
             Text(
                 text = "$visibleCount apps",
                 style = MaterialTheme.typography.labelMedium,
-                color = GlassOnSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = "$selectedCount selected",
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selectedCount > 0) GoldenEggBright else GlassOnSurfaceVariant
+                color = if (selectedCount > 0) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1810,7 +1835,7 @@ private fun FrictionAppRow(
                             text = app.label,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
-                            color = GlassOnSurface,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -1820,7 +1845,7 @@ private fun FrictionAppRow(
                             Text(
                                 text = "· System",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = GoldenEggBright.copy(alpha = 0.85f)
+                                color = MaterialTheme.dimColors.accentGoldBright.copy(alpha = 0.85f)
                             )
                         }
                     }
@@ -1828,7 +1853,7 @@ private fun FrictionAppRow(
                     Text(
                         text = app.packageName,
                         style = packageTextStyle,
-                        color = GlassOnSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1841,10 +1866,10 @@ private fun FrictionAppRow(
                     onCheckedChange = { onToggle() },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color(0xFF1D1300),
-                        checkedTrackColor = GoldenEggAmber,
-                        checkedBorderColor = GoldenEggBright,
-                        uncheckedThumbColor = GlassOnSurfaceVariant,
-                        uncheckedTrackColor = GlassSurfaceHighest,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        checkedBorderColor = MaterialTheme.dimColors.accentGoldBright,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         uncheckedBorderColor = Color.White.copy(alpha = 0.20f)
                     ),
                     modifier = Modifier.semantics {
@@ -1885,7 +1910,7 @@ private fun FrictionAppRow(
                                 "Always ask on launch (0m limit)"
                             },
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (limitReached) CoralErrorDark else GlassOnSurfaceVariant,
+                            color = if (limitReached) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1897,11 +1922,11 @@ private fun FrictionAppRow(
                                     .height(5.dp)
                                     .clip(RoundedCornerShape(50)),
                                 color = when {
-                                    progressFraction >= 1f -> CoralErrorDark
-                                    progressFraction >= 0.75f -> GoldenEggAmber
-                                    else -> EmeraldReadyDark
+                                    progressFraction >= 1f -> MaterialTheme.colorScheme.error
+                                    progressFraction >= 0.75f -> MaterialTheme.colorScheme.primary
+                                    else -> MaterialTheme.dimColors.readyGreen
                                 },
-                                trackColor = GlassSurfaceHighest,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                 strokeCap = StrokeCap.Round,
                             )
                         }
@@ -1912,17 +1937,17 @@ private fun FrictionAppRow(
                             .clip(RoundedCornerShape(50))
                             .background(
                                 if (limitReached) {
-                                    CoralErrorDark.copy(alpha = 0.16f)
+                                    MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
                                 } else if (limitMinutes > 0) {
                                     dim.warningContainer
                                 } else {
-                                    GlassSurfaceHighest.copy(alpha = 0.72f)
+                                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f)
                                 }
                             )
                             .border(
                                 width = 1.dp,
                                 color = if (limitReached) {
-                                    CoralErrorDark.copy(alpha = 0.50f)
+                                    MaterialTheme.colorScheme.error.copy(alpha = 0.50f)
                                 } else if (limitMinutes > 0) {
                                     dim.warningBorder
                                 } else {
@@ -1938,14 +1963,14 @@ private fun FrictionAppRow(
                         Icon(
                             imageVector = Icons.Rounded.Timer,
                             contentDescription = null,
-                            tint = if (limitReached) CoralErrorDark else GoldenEggBright,
+                            tint = if (limitReached) MaterialTheme.colorScheme.error else MaterialTheme.dimColors.accentGoldBright,
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
                             text = if (limitMinutes > 0) "${formatLimitLabel(limitMinutes)}/day" else "Set Limit",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (limitReached) CoralErrorDark else GoldenEggBright,
+                            color = if (limitReached) MaterialTheme.colorScheme.error else MaterialTheme.dimColors.accentGoldBright,
                             maxLines = 1
                         )
                     }
@@ -1963,16 +1988,16 @@ private fun GoldSelectPill(
 ) {
     val shape = RoundedCornerShape(50)
     val bgColor = if (selected) {
-        GoldenEggAmber.copy(alpha = 0.22f)
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
     } else {
-        GlassSurfaceHighest.copy(alpha = 0.55f)
+        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
     }
     val borderColor = if (selected) {
-        GoldenEggBright.copy(alpha = 0.65f)
+        MaterialTheme.dimColors.accentGoldBright.copy(alpha = 0.65f)
     } else {
         Color.White.copy(alpha = 0.14f)
     }
-    val contentColor = if (selected) GoldenEggBright else GlassOnSurfaceVariant
+    val contentColor = if (selected) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant
 
     Row(
         modifier = Modifier
@@ -1988,7 +2013,7 @@ private fun GoldSelectPill(
             Icon(
                 imageVector = Icons.Rounded.Check,
                 contentDescription = null,
-                tint = GoldenEggBright,
+                tint = MaterialTheme.dimColors.accentGoldBright,
                 modifier = Modifier.size(14.dp)
             )
         }
@@ -1999,5 +2024,175 @@ private fun GoldSelectPill(
             color = contentColor,
             maxLines = 1
         )
+    }
+}
+
+
+@Composable
+private fun FocusScheduleCard(
+    settings: DictationSettings,
+    onSetFocusSchedule: (Boolean, Int, Int, Int) -> Unit,
+) {
+    val dim = MaterialTheme.dimColors
+    val nowHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    val activeNow =
+        settings.focusScheduleEnabled &&
+            FocusScheduleHelper.isWithinWindow(
+                nowHour,
+                settings.focusScheduleStartHour,
+                settings.focusScheduleEndHour,
+            )
+    val effectiveWait = FocusScheduleHelper.effectiveWaitSeconds(settings, nowHour)
+    val presets =
+        listOf(
+            Triple("Sleep (10 PM–7 AM)", 22, 7),
+            Triple("Study (9 AM–1 PM)", 9, 13),
+            Triple("Evening (6 PM–10 PM)", 18, 22),
+        )
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        highlighted = activeNow,
+        highlightColor = dim.accentGold,
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "Scheduled Focus Hours",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (activeNow) {
+                            StatusPill(
+                                text = "ACTIVE · ${effectiveWait}s",
+                                accentColor = dim.accentGoldBright,
+                                containerColor = dim.accentGold.copy(alpha = 0.16f),
+                                borderColor = dim.accentGold.copy(alpha = 0.5f),
+                            )
+                        }
+                    }
+                    Text(
+                        text =
+                            if (settings.focusScheduleEnabled) {
+                                "${FocusScheduleHelper.formatHour(settings.focusScheduleStartHour)} – ${FocusScheduleHelper.formatHour(settings.focusScheduleEndHour)} · +${settings.focusScheduleExtraWaitSeconds}s extra pause"
+                            } else {
+                                "Automatically add extra pause seconds during Study or Sleep hours"
+                            },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = settings.focusScheduleEnabled,
+                    onCheckedChange = { enabled ->
+                        onSetFocusSchedule(
+                            enabled,
+                            settings.focusScheduleStartHour,
+                            settings.focusScheduleEndHour,
+                            settings.focusScheduleExtraWaitSeconds,
+                        )
+                    },
+                )
+            }
+
+            if (settings.focusScheduleEnabled) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    presets.forEach { (label, startH, endH) ->
+                        val selected =
+                            settings.focusScheduleStartHour == startH &&
+                                settings.focusScheduleEndHour == endH
+                        Box(
+                            modifier =
+                                Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (selected) dim.accentGold.copy(alpha = 0.22f)
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (selected) dim.accentGold else dim.cardBorderSubtle,
+                                        RoundedCornerShape(12.dp),
+                                    )
+                                    .clickable {
+                                        onSetFocusSchedule(
+                                            true,
+                                            startH,
+                                            endH,
+                                            settings.focusScheduleExtraWaitSeconds,
+                                        )
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) dim.accentGoldBright else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Extra pause:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    listOf(5, 10, 15, 20).forEach { extra ->
+                        val selected = settings.focusScheduleExtraWaitSeconds == extra
+                        Box(
+                            modifier =
+                                Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (selected) dim.accentGold.copy(alpha = 0.22f)
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (selected) dim.accentGold else dim.cardBorderSubtle,
+                                        RoundedCornerShape(10.dp),
+                                    )
+                                    .clickable {
+                                        onSetFocusSchedule(
+                                            true,
+                                            settings.focusScheduleStartHour,
+                                            settings.focusScheduleEndHour,
+                                            extra,
+                                        )
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                        ) {
+                            Text(
+                                text = "+${extra}s",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) dim.accentGoldBright else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

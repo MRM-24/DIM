@@ -29,9 +29,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
@@ -40,8 +41,17 @@ import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
@@ -63,6 +73,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.dim.android.ui.theme.GlassDialogSurface
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.dim.android.data.ContextToneMode
 import com.dim.android.data.DictationEntry
 import com.dim.android.data.DictationProvider
@@ -106,9 +121,13 @@ fun HomeTab(
   onDeleteEntry: (Long) -> Unit,
   onReformatEntry: (DictationEntry, ContextToneMode) -> Unit,
   onUndoReformatEntry: (Long) -> Unit,
+  onSaveToNotes: (String) -> Unit = {},
+  onUpsertBanglishOverride: (String, String) -> Unit = { _, _ -> },
+  onRemoveBanglishOverride: (String) -> Unit = {},
   contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
 ) {
   var searchQuery by remember { mutableStateOf("") }
+  var teachBanglishText by remember { mutableStateOf<String?>(null) }
   val filtered =
     remember(history, searchQuery) {
       if (searchQuery.isBlank()) {
@@ -120,7 +139,8 @@ fun HomeTab(
 
   val dim = MaterialTheme.dimColors
   val hasKey = settings.activeApiKey().isNotBlank()
-  val a11yReady = accessibilityConnected || permissions.accessibilityEnabled
+  val a11yDisconnected = permissions.accessibilityEnabled && !accessibilityConnected
+  val a11yReady = accessibilityConnected
   val allReady = hasKey && permissions.micGranted && a11yReady
   val coreReadyCount = listOf(hasKey, permissions.micGranted, a11yReady).count { it }
 
@@ -130,19 +150,36 @@ fun HomeTab(
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
     item(key = "setup_card") {
+      var expandWhenReady by remember { mutableStateOf(false) }
+      var showOptionalSetup by remember { mutableStateOf(false) }
+      val optionalReadyCount =
+        listOf(permissions.batteryUnrestricted, permissions.imeEnabled, permissions.overlayGranted)
+          .count { it }
+
       GlassCard(
         highlighted = allReady,
         highlightColor = if (allReady) dim.readyGreen else dim.accentGold,
+        contentPadding = PaddingValues(16.dp),
       ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          // Header row
           Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .then(
+                  if (allReady) {
+                    Modifier.clickable { expandWhenReady = !expandWhenReady }
+                  } else {
+                    Modifier
+                  },
+                ),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Row(
               verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(10.dp),
+              horizontalArrangement = Arrangement.spacedBy(12.dp),
               modifier = Modifier.weight(1f),
             ) {
               val iconContainerColor =
@@ -151,14 +188,9 @@ fun HomeTab(
               Box(
                 modifier =
                   Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(iconContainerColor)
-                    .border(
-                      width = 1.dp,
-                      color = if (allReady) dim.readyBorder else dim.warningBorder,
-                      shape = RoundedCornerShape(12.dp),
-                    ),
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(iconContainerColor),
                 contentAlignment = Alignment.Center,
               ) {
                 Icon(
@@ -169,132 +201,197 @@ fun HomeTab(
                   modifier = Modifier.size(20.dp),
                 )
               }
-              Column {
+              Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                  text = if (allReady) "DIM Live Ready" else "Quick Setup",
+                  text = if (allReady) "Ready to Dictate" else "Quick Setup",
                   style = MaterialTheme.typography.titleMedium,
                   fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                   text =
                     if (allReady) {
-                      "Tap any text box & use the floating mic"
+                      "All 3 core steps active · Tap any text box"
                     } else {
-                      "Complete core setup for reliable dictation"
+                      "$coreReadyCount of 3 core steps completed"
                     },
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
               }
             }
-            StatusPill(
-              text = if (allReady) "Ready" else "$coreReadyCount/3 Core",
-              accentColor = if (allReady) dim.readyGreen else dim.warningAmber,
-              containerColor = if (allReady) dim.readyContainer else dim.warningContainer,
-              borderColor = if (allReady) dim.readyBorder else dim.warningBorder,
-              showDot = true,
-            )
-          }
 
-          FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            SetupStatusChip(
-              label = "${settings.provider.shortLabel} Key",
-              ready = hasKey,
-              onClick = onOpenApiKeyDialog,
-            )
-            SetupStatusChip(
-              label = "Microphone",
-              ready = permissions.micGranted,
-              onClick = onRequestMic,
-            )
-            SetupStatusChip(
-              label = "Text-Box Detector",
-              ready = a11yReady,
-              onClick = onOpenAccessibilitySettings,
-            )
-            SetupStatusChip(
-              label = "Unrestricted Battery",
-              ready = permissions.batteryUnrestricted,
-              onClick = onOpenBatterySettings,
-            )
-            SetupStatusChip(
-              label = "Overlay Fallback (Optional)",
-              ready = permissions.overlayGranted,
-              onClick = onOpenOverlaySettings,
-            )
-            SetupStatusChip(
-              label = "Voice Keyboard",
-              ready = permissions.imeEnabled,
-              onClick = onOpenImeSettings,
-            )
-          }
-
-          if (!hasKey) {
-            Column(
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .clip(RoundedCornerShape(14.dp))
-                  .background(dim.warningContainer)
-                  .border(1.dp, dim.warningBorder, RoundedCornerShape(14.dp))
-                  .padding(12.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              Text(
-                text =
-                  "New user? Get a free ${settings.provider.shortLabel} API key in ~1 minute with our step-by-step tutorial.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
-              OutlinedButton(
-                onClick = { onOpenApiKeyGuide(settings.provider) },
-                shape = RoundedCornerShape(12.dp),
+            if (allReady) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
               ) {
-                Icon(
-                  imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                  contentDescription = null,
-                  modifier = Modifier.size(16.dp),
+                Text(
+                  text = if (expandWhenReady) "Hide" else "Manage",
+                  style = MaterialTheme.typography.labelMedium,
+                  fontWeight = FontWeight.SemiBold,
+                  color = dim.readyGreen,
                 )
-                Spacer(Modifier.width(6.dp))
-                Text("How to Get Free API Key")
+                Icon(
+                  imageVector =
+                    if (expandWhenReady) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                  contentDescription = null,
+                  tint = dim.readyGreen,
+                  modifier = Modifier.size(18.dp),
+                )
               }
+            } else {
+              StatusPill(
+                text = "$coreReadyCount / 3",
+                accentColor = dim.warningAmber,
+                containerColor = dim.warningContainer,
+                borderColor = dim.warningBorder,
+              )
             }
           }
 
-          if (!a11yReady) {
-            Column(
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .clip(RoundedCornerShape(14.dp))
-                  .background(
-                    if (dim.isGlass) Color(0x661C2438)
-                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                  )
-                  .border(1.dp, dim.cardBorderSubtle, RoundedCornerShape(14.dp))
-                  .padding(12.dp),
-              verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-              Text(
-                text =
-                  "Tip: Overlay Fallback is optional. If Android 13+ restricts Accessibility, open App Info → ⋮ → Allow restricted settings.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-              OutlinedButton(
-                onClick = onOpenRestrictedHelp,
-                shape = RoundedCornerShape(12.dp),
+          if (!allReady) {
+            LinearProgressIndicator(
+              progress = { (coreReadyCount / 3f).coerceIn(0f, 1f) },
+              modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
+              color = MaterialTheme.colorScheme.primary,
+              trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            )
+          }
+
+          AnimatedVisibility(visible = !allReady || expandWhenReady) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              // Unified grouped checklist for the 3 core steps
+              Column(
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                      if (dim.isGlass) Color(0x66161C2B)
+                      else MaterialTheme.colorScheme.surfaceContainerLow,
+                    )
+                    .border(0.75.dp, dim.cardBorderSubtle, RoundedCornerShape(16.dp)),
               ) {
-                Icon(
-                  imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                  contentDescription = null,
-                  modifier = Modifier.size(16.dp),
+                SetupChecklistRow(
+                  title = "${settings.provider.shortLabel} API Key",
+                  subtitle =
+                    if (hasKey) "Connected & encrypted on-device"
+                    else "Required for live voice transcription",
+                  ready = hasKey,
+                  actionLabel = if (hasKey) "Edit" else "Set up",
+                  helperLabel = if (!hasKey) "Get a free key →" else null,
+                  onHelperClick = { onOpenApiKeyGuide(settings.provider) },
+                  onClick = onOpenApiKeyDialog,
                 )
-                Spacer(Modifier.width(6.dp))
-                Text("Restricted Settings Guide")
+                HorizontalDivider(
+                  modifier = Modifier.padding(horizontal = 14.dp),
+                  color = dim.cardBorderSubtle,
+                )
+                SetupChecklistRow(
+                  title = "Microphone",
+                  subtitle =
+                    if (permissions.micGranted) "Permission granted"
+                    else "Used only while actively dictating",
+                  ready = permissions.micGranted,
+                  actionLabel = if (permissions.micGranted) "Done" else "Allow",
+                  onClick = onRequestMic,
+                )
+                HorizontalDivider(
+                  modifier = Modifier.padding(horizontal = 14.dp),
+                  color = dim.cardBorderSubtle,
+                )
+                SetupChecklistRow(
+                  title = "Text-Box Detector",
+                  subtitle =
+                    when {
+                      a11yReady -> "Accessibility service connected"
+                      a11yDisconnected -> "Enabled in Android, but disconnected: toggle Off and On"
+                      else -> "Shows floating mic on focused text fields"
+                    },
+                  ready = a11yReady,
+                  actionLabel =
+                    when {
+                      a11yReady -> "Active"
+                      a11yDisconnected -> "Reconnect"
+                      else -> "Enable"
+                    },
+                  helperLabel = if (!a11yReady) "Android 13+ restricted help →" else null,
+                  onHelperClick = onOpenRestrictedHelp,
+                  onClick = onOpenAccessibilitySettings,
+                )
+              }
+
+              // Collapsible Optional Enhancements row
+              Column(
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                      if (dim.isGlass) Color(0x44161C2B)
+                      else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.7f),
+                    )
+                    .border(0.75.dp, dim.cardBorderSubtle, RoundedCornerShape(14.dp)),
+              ) {
+                Row(
+                  modifier =
+                    Modifier
+                      .fillMaxWidth()
+                      .clickable { showOptionalSetup = !showOptionalSetup }
+                      .padding(horizontal = 14.dp, vertical = 10.dp),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Text(
+                    text = "Optional enhancements ($optionalReadyCount/3)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                  Icon(
+                    imageVector =
+                      if (showOptionalSetup) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                  )
+                }
+
+                AnimatedVisibility(visible = showOptionalSetup) {
+                  Column {
+                    HorizontalDivider(color = dim.cardBorderSubtle)
+                    SetupChecklistRow(
+                      title = "Unrestricted Battery",
+                      subtitle = "Prevents OEM background sleep",
+                      ready = permissions.batteryUnrestricted,
+                      actionLabel = if (permissions.batteryUnrestricted) "Done" else "Set",
+                      onClick = onOpenBatterySettings,
+                    )
+                    HorizontalDivider(
+                      modifier = Modifier.padding(horizontal = 14.dp),
+                      color = dim.cardBorderSubtle,
+                    )
+                    SetupChecklistRow(
+                      title = "DIM Voice Keyboard",
+                      subtitle = "Dedicated speech keyboard switcher",
+                      ready = permissions.imeEnabled,
+                      actionLabel = if (permissions.imeEnabled) "Active" else "Enable",
+                      onClick = onOpenImeSettings,
+                    )
+                    HorizontalDivider(
+                      modifier = Modifier.padding(horizontal = 14.dp),
+                      color = dim.cardBorderSubtle,
+                    )
+                    SetupChecklistRow(
+                      title = "Overlay Fallback",
+                      subtitle = "Optional when Accessibility is enabled",
+                      ready = permissions.overlayGranted,
+                      actionLabel = if (permissions.overlayGranted) "Done" else "Allow",
+                      onClick = onOpenOverlaySettings,
+                    )
+                  }
+                }
               }
             }
           }
@@ -386,7 +483,7 @@ fun HomeTab(
                       DictationPhase.FINALIZING -> MaterialTheme.colorScheme.secondary
                       else -> dim.readyGreen
                     }
-                  Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                  Box(modifier = Modifier.width(3.dp).height(11.dp).clip(RoundedCornerShape(2.dp)).background(dotColor))
                   Text(
                     text =
                       when (testState.phase) {
@@ -513,6 +610,9 @@ fun HomeTab(
               modifier = Modifier.fillMaxWidth(),
               trailingIcon = {
                 Row {
+                  IconButton(onClick = { onSaveToNotes(testOutput) }) {
+                    Icon(Icons.Rounded.EditNote, contentDescription = "Save to Notes")
+                  }
                   IconButton(onClick = { onCopyText(testOutput) }) {
                     Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy")
                   }
@@ -612,6 +712,8 @@ fun HomeTab(
           isReformatting = reformattingId == entry.id,
           reformatBusyElsewhere = reformattingId != null && reformattingId != entry.id,
           onCopy = { onCopyText(entry.text) },
+          onSaveToNotes = { onSaveToNotes(entry.text) },
+          onTeachBanglish = { teachBanglishText = entry.text },
           onDelete = { onDeleteEntry(entry.id) },
           onReformat = { tone -> onReformatEntry(entry, tone) },
           onUndoReformat = { onUndoReformatEntry(entry.id) },
@@ -708,6 +810,8 @@ private fun HistoryEntryCard(
   isReformatting: Boolean,
   reformatBusyElsewhere: Boolean,
   onCopy: () -> Unit,
+  onSaveToNotes: () -> Unit,
+  onTeachBanglish: () -> Unit = {},
   onDelete: () -> Unit,
   onReformat: (ContextToneMode) -> Unit,
   onUndoReformat: () -> Unit,
@@ -824,7 +928,7 @@ private fun HistoryEntryCard(
                 )
               } else {
                 Icon(
-                  Icons.Rounded.AutoFixHigh,
+                  Icons.Rounded.EditNote,
                   contentDescription = "Reformat note",
                   tint = dim.accentGold,
                   modifier = Modifier.size(14.dp),
@@ -870,6 +974,20 @@ private fun HistoryEntryCard(
           }
         }
 
+        IconButton(onClick = onTeachBanglish) {
+          Icon(
+            Icons.Rounded.Spellcheck,
+            contentDescription = "Teach Banglish",
+            modifier = Modifier.size(19.dp),
+          )
+        }
+        IconButton(onClick = onSaveToNotes) {
+          Icon(
+            Icons.Rounded.EditNote,
+            contentDescription = "Save to Notes",
+            modifier = Modifier.size(19.dp),
+          )
+        }
         IconButton(onClick = onCopy) {
           Icon(
             Icons.Rounded.ContentCopy,
@@ -884,6 +1002,92 @@ private fun HistoryEntryCard(
             modifier = Modifier.size(19.dp),
           )
         }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SetupChecklistRow(
+  title: String,
+  subtitle: String,
+  ready: Boolean,
+  actionLabel: String,
+  onClick: () -> Unit,
+  helperLabel: String? = null,
+  onHelperClick: (() -> Unit)? = null,
+) {
+  val dim = MaterialTheme.dimColors
+  Row(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .clickable(onClick = onClick)
+        .padding(horizontal = 14.dp, vertical = 11.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    Icon(
+      imageVector =
+        if (ready) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+      contentDescription = null,
+      tint = if (ready) dim.readyGreen else dim.warningAmber,
+      modifier = Modifier.size(20.dp),
+    )
+    Column(
+      modifier = Modifier.weight(1f),
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      Text(
+        text = title,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(
+        text = subtitle,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      if (helperLabel != null && onHelperClick != null) {
+        Text(
+          text = helperLabel,
+          style = MaterialTheme.typography.labelSmall,
+          fontWeight = FontWeight.SemiBold,
+          color = MaterialTheme.colorScheme.primary,
+          modifier =
+            Modifier
+              .padding(top = 2.dp)
+              .clip(RoundedCornerShape(6.dp))
+              .clickable(onClick = onHelperClick),
+        )
+      }
+    }
+    if (ready) {
+      Icon(
+        imageVector = Icons.Rounded.ChevronRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        modifier = Modifier.size(18.dp),
+      )
+    } else {
+      Box(
+        modifier =
+          Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+      ) {
+        Text(
+          text = actionLabel,
+          style = MaterialTheme.typography.labelSmall,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
       }
     }
   }

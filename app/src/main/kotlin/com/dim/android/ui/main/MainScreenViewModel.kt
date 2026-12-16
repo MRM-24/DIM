@@ -2,6 +2,8 @@ package com.dim.android.ui.main
 
 import android.Manifest
 import android.app.Application
+import android.net.Uri
+import com.dim.android.backup.DimBackupManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -12,6 +14,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dim.android.data.AppFilterMode
+import com.dim.android.data.AppThemeMode
+import com.dim.android.data.CommuteBriefDepth
+import com.dim.android.data.CommuteVoiceType
+import com.dim.android.data.MicInputSource
 import com.dim.android.data.ContextToneMode
 import com.dim.android.data.DailyAppUsageTracker
 import com.dim.android.data.DictationEntry
@@ -91,6 +97,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   private val _isDraftingTrigger = MutableStateFlow(false)
   val isDraftingTrigger: StateFlow<Boolean> = _isDraftingTrigger.asStateFlow()
 
+  private val _isGeneratingMinutes = MutableStateFlow(false)
+  val isGeneratingMinutes: StateFlow<Boolean> = _isGeneratingMinutes.asStateFlow()
+
   init {
     FrictionCooldownManager.init(appCtx)
     DailyAppUsageTracker.init(appCtx)
@@ -135,6 +144,10 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
     settingsStore.updateApiKey(rawKey, provider)
   }
 
+  fun setThemeMode(mode: AppThemeMode) {
+    settingsStore.update { it.copy(themeMode = mode) }
+  }
+
   fun setProvider(provider: DictationProvider) {
     settingsStore.update { it.copy(provider = provider) }
   }
@@ -149,6 +162,50 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
   fun setLiveStreaming(enabled: Boolean) {
     settingsStore.update { it.copy(liveStreaming = enabled) }
+  }
+
+  fun setMicInputSource(source: MicInputSource) {
+    settingsStore.update { it.copy(micInputSource = source) }
+  }
+
+  fun setHandsFreeOfflineSpeech(enabled: Boolean) {
+    settingsStore.update { it.copy(handsFreeOfflineSpeech = enabled) }
+  }
+
+  fun setCommuteVoiceType(voiceType: CommuteVoiceType) {
+    settingsStore.update { it.copy(commuteVoiceType = voiceType) }
+  }
+
+  fun setCommuteBriefDepth(depth: CommuteBriefDepth) {
+    settingsStore.update { it.copy(commuteBriefDepth = depth) }
+  }
+
+  fun setCommuteSpeechRate(rate: Float) {
+    settingsStore.update { it.copy(commuteSpeechRate = rate.coerceIn(0.75f, 1.5f)) }
+  }
+
+  fun setClipboardPrivacyGuard(enabled: Boolean) {
+    settingsStore.update { it.copy(clipboardPrivacyGuard = enabled) }
+  }
+
+  fun setAutoProviderFailover(enabled: Boolean) {
+    settingsStore.update { it.copy(autoProviderFailover = enabled) }
+  }
+
+  fun setFocusSchedule(
+    enabled: Boolean,
+    startHour: Int,
+    endHour: Int,
+    extraWaitSeconds: Int,
+  ) {
+    settingsStore.update {
+      it.copy(
+        focusScheduleEnabled = enabled,
+        focusScheduleStartHour = startHour.coerceIn(0, 23),
+        focusScheduleEndHour = endHour.coerceIn(0, 23),
+        focusScheduleExtraWaitSeconds = extraWaitSeconds.coerceIn(0, 45),
+      )
+    }
   }
 
   fun setBatchFallback(enabled: Boolean) {
@@ -199,6 +256,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   fun setLanguagePreset(preset: LanguagePreset) {
     settingsStore.update { it.copy(languagePreset = preset) }
   }
+
 
   fun setAutoCapitalize(enabled: Boolean) {
     settingsStore.update { it.copy(autoCapitalize = enabled) }
@@ -307,6 +365,53 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
   fun acceptTerms() {
     settingsStore.update {
       it.copy(acceptedTermsVersion = DictationSettings.CURRENT_TERMS_VERSION)
+    }
+  }
+
+  fun upsertBanglishOverride(wrong: String, right: String) {
+    val cleanWrong = wrong.trim().lowercase()
+    val cleanRight = right.trim()
+    if (cleanWrong.isEmpty() || cleanRight.isEmpty()) return
+    settingsStore.update { cur ->
+      val next = cur.banglishOverrides.toMutableMap()
+      next[cleanWrong] = cleanRight
+      cur.copy(banglishOverrides = next)
+    }
+  }
+
+  fun removeBanglishOverride(wrong: String) {
+    val cleanWrong = wrong.trim().lowercase()
+    settingsStore.update { cur ->
+      cur.copy(banglishOverrides = cur.banglishOverrides - cleanWrong)
+    }
+  }
+
+  fun generateMeetingMinutes(
+    transcriptText: String,
+    title: String,
+    onSuccess: (String) -> Unit,
+    onError: (String) -> Unit,
+  ) {
+    if (_isGeneratingMinutes.value) return
+    val clean = transcriptText.trim()
+    if (clean.isEmpty()) {
+      onError("Transcribe the recording first before generating meeting minutes.")
+      return
+    }
+    _isGeneratingMinutes.value = true
+    viewModelScope.launch {
+      try {
+        val minutes = testCoordinator.generateMeetingMinutes(clean, title)
+        if (minutes.isBlank()) {
+          onError("Could not generate meeting minutes.")
+        } else {
+          onSuccess(minutes)
+        }
+      } catch (t: Throwable) {
+        onError(SecurityGuards.sanitizeErrorMessage(t.message, "Meeting minutes failed"))
+      } finally {
+        _isGeneratingMinutes.value = false
+      }
     }
   }
 
@@ -522,6 +627,21 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
   fun deleteHistoryEntry(id: Long) {
     historyRepo.deleteEntry(id)
+  }
+
+
+  fun exportUserBackup(uri: Uri, onResult: (String) -> Unit) {
+    viewModelScope.launch {
+      val res = DimBackupManager.exportBackupToUri(getApplication(), uri, settingsStore)
+      onResult(res.getOrElse { "Backup failed: ${it.message ?: "unknown error"}" })
+    }
+  }
+
+  fun restoreUserBackup(uri: Uri, onResult: (String) -> Unit) {
+    viewModelScope.launch {
+      val res = DimBackupManager.restoreBackupFromUri(getApplication(), uri, settingsStore)
+      onResult(res.getOrElse { "Restore failed: ${it.message ?: "invalid backup file"}" })
+    }
   }
 
   fun clearAllHistory() {

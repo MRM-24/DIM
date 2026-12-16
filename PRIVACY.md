@@ -5,7 +5,7 @@ Package ID: `com.dim.android`
 Author / Maintainer: **MRM-24**  
 Official Repository: https://github.com/MRM-24/DIM
 
-This Privacy Policy explains clearly how **DIM** (`com.dim.android`) — an all-in-one Android voice, studio recording, local firewall, and digital-wellbeing privacy suite (**Dictate**, **Record**, **Guard**, **Library**, and **Settings**) — handles audio, recordings, foreground package checks, daily app timers, local wellbeing streaks, network state, device permissions, and storage. Our guiding principle is strict data minimization: **DIM collects zero telemetry, operates zero developer servers, runs zero silent background network workers, and keeps your credentials, recordings, daily timers, wellbeing streaks, and firewall traffic under your control.**
+This Privacy Policy explains clearly how **DIM** (`com.dim.android`) — an all-in-one Android voice, studio recording, local firewall, and digital-wellbeing privacy suite (**Dictate**, **Record**, **Guard**, **Library**, **Market**, and **Settings**) — handles audio, recordings, foreground package checks, daily app timers, local wellbeing streaks, network state, device permissions, and storage. Our guiding principle is strict data minimization: **DIM collects zero telemetry, operates zero developer servers, runs zero silent background network workers, and keeps your credentials, recordings, daily timers, wellbeing streaks, and firewall traffic under your control.**
 
 ---
 
@@ -13,7 +13,7 @@ This Privacy Policy explains clearly how **DIM** (`com.dim.android`) — an all-
 DIM operates **100% locally on your Android device** except when you explicitly initiate a BYOK AI request:
 - **No Developer Servers:** `MRM-24` operates **no backend servers, no remote VPN servers, no cloud storage, and no user account system**.
 - **Zero Data Collection:** `MRM-24` never receives, collects, inspects, logs, or stores your audio recordings, dictation transcripts, studio summaries, API keys, custom triggers, app blocklists, friction target apps, daily app usage times, wellbeing streak counters, network packets, IP addresses, or device identifiers.
-- **No Background Network Refresh / Polling:** DIM contains **zero `WorkManager` jobs or silent scheduled background fetchers**. Network requests happen only when you explicitly start dictation, reformat a note, transcribe/diarize a room recording, tap **AI Draft Instruction**, or tap **Refresh Sarcastic Deck (BYOK)**.
+- **No Background Network Refresh / Polling:** DIM contains **zero `WorkManager` jobs or silent scheduled background fetchers**. Network requests happen only when you explicitly start dictation, reformat a note, transcribe/diarize a room recording, tap **AI Draft Instruction**, tap **Refresh Sarcastic Deck (BYOK)**, or tap **Sync Live** in **Market Watch**.
 - **Zero Analytics, Crash Trackers, or Ads:** The application contains **no advertising SDKs, no analytics trackers, and no third-party crash-reporting telemetry**.
 - **Zero Cookies:** DIM is a native Android application and sets **no HTTP cookies, browser trackers, or cross-app tracking identifiers**.
 - **Data Controller Clarification (EU/EEA/UK GDPR & International):** Because `MRM-24` neither collects, receives, accesses, nor stores any personal data on developer servers, `MRM-24` **does not act as a central data controller or data processor** collecting personal data.
@@ -72,6 +72,13 @@ When you explicitly start dictation, enable speaker diarization, tap **Reformat*
 
 ---
 
+## 5b. Market Watch (Public TCB Retail Reports & Offline Cache)
+**Market Watch** helps you track Dhaka daily retail grocery prices in English (`৳` / BDT) and build a local shopping budget:
+- **Strictly Manual Public Fetch:** Market Watch includes a built-in 70-item Dhaka baseline so it works completely offline without any network call. Only when you manually tap **Sync Live** does DIM fetch public daily retail market price reports (`.xlsx`) over HTTPS from **Trading Corporation of Bangladesh (`tcb.gov.bd`)**—sending zero personal data, zero API keys, and zero cookies.
+- **On-Device Storage (`dim_market_watch`):** Cached prices, sync timestamps, and your Shopping List items/quantities are stored strictly locally in Jetpack DataStore (`dim_market_watch`) and are never uploaded anywhere.
+
+---
+
 ## 6. Permissions & Plain-Language Explanation
 DIM requests only the Android permissions required for the dictation, studio recorder, local firewall, and mindful friction features you choose to enable:
 
@@ -87,7 +94,7 @@ DIM requests only the Android permissions required for the dictation, studio rec
 - **Run at Startup (`RECEIVE_BOOT_COMPLETED`):** Used by `BootReceiver` (`BOOT_COMPLETED`, `QUICKBOOT_POWERON`, `MY_PACKAGE_REPLACED`) strictly to automatically resume **Net Firewall** protection after device reboot or app update—and **only** if both the master firewall switch and **Auto-Start on Boot** are enabled and Android VPN consent is already granted. Never starts microphone recording or dictation on boot.
 - **Ignore Battery Optimizations (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) — Optional:** Allows you to grant unrestricted background execution so OEM power managers do not kill the local Net Firewall, Room Recorder, or Accessibility service while the screen is off.
 - **Post Notifications (`POST_NOTIFICATIONS`):** Displays persistent, silent, low-priority foreground notifications required by Android OS while **DIM Net Guard** (with a one-tap **Pause** action), **DIM Room Recorder** (with a one-tap **Stop** action), or an active **Floating Mic** session is running.
-- **Supporting Standard Permissions:** `INTERNET` (used strictly for direct TLS BYOK AI requests), `FOREGROUND_SERVICE`, `VIBRATE` (optional haptic feedback), `BIND_INPUT_METHOD` (optional **DIM Voice Keyboard**), and `BIND_QUICK_SETTINGS_TILE` (optional **DIM Guard** Quick Settings tile).
+- **Supporting Standard Permissions:** `INTERNET` (used strictly for direct TLS BYOK AI requests and manual Market Watch public TCB report sync), `FOREGROUND_SERVICE`, `VIBRATE` (optional haptic feedback), `BIND_INPUT_METHOD` (optional **DIM Voice Keyboard**), and `BIND_QUICK_SETTINGS_TILE` (optional **DIM Guard** Quick Settings tile).
 
 ---
 
@@ -107,6 +114,7 @@ Only the following data is stored **exclusively on your device**:
 3. Local Net Firewall state, per-app Wi-Fi / Mobile Data blocklists, and timed auto-unlock expiry maps (`dimguard_firewall_prefs`).
 4. Optional local dictation history in `dictation_history.db`, governed by your selected **Retention Policy** (**Don't Save History (Off)**, **Delete After 24 Hours**, **Delete After 7 Days** [default], or **Keep Forever**).
 5. Local Room Recorder `.m4a` files (`recordings/`) and Keystore-encrypted Studio metadata/transcripts (`recordings_meta/`), kept locally until you delete them.
+6. Local Market Watch cached price snapshots and Shopping List items (`dim_market_watch` DataStore), kept locally until cleared or uninstalled.
 
 **How to Exercise Your Rights (Access, Erasure, Withdrawal, Portability):**
 - **View, Copy, Reformat & Delete History:** Copy, reformat, undo, or delete individual entries on the **Dictate** tab, or delete all entries immediately via **Settings → Clear All Saved History**.

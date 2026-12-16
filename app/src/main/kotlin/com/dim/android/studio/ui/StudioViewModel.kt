@@ -4,7 +4,9 @@ import android.app.Application
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -32,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
@@ -61,6 +64,83 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
   private val _seekJumpSignal = MutableStateFlow(0)
   val seekJumpSignal: StateFlow<Int> = _seekJumpSignal.asStateFlow()
+
+
+  fun importAudioFromUri(
+    uri: Uri,
+    onFeedback: (String) -> Unit,
+  ) {
+    viewModelScope.launch {
+      val result =
+        withContext(Dispatchers.IO) {
+          runCatching {
+            val resolver = appCtx.contentResolver
+            var displayName = "Imported Audio"
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+              if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) {
+                  val raw = cursor.getString(idx)
+                  if (!raw.isNullOrBlank()) displayName = raw
+                }
+              }
+            }
+            val extFromName = displayName.substringAfterLast('.', "").lowercase()
+            val mime = resolver.getType(uri).orEmpty().lowercase()
+            val ext =
+              when {
+                extFromName in setOf("m4a", "mp3", "wav", "ogg", "aac", "flac", "webm", "amr", "3gp", "opus") -> extFromName
+                "mpeg" in mime || "mp3" in mime -> "mp3"
+                "wav" in mime -> "wav"
+                "ogg" in mime -> "ogg"
+                "flac" in mime -> "flac"
+                "webm" in mime -> "webm"
+                else -> "m4a"
+              }
+            val cleanTitle = displayName.substringBeforeLast('.').trim().ifBlank { "Imported Audio" }
+            val sessionId = UUID.randomUUID().toString()
+            val destFile = repository.createImportedAudioFile(sessionId, ext)
+
+            resolver.openInputStream(uri)?.use { input ->
+              destFile.outputStream().use { output ->
+                input.copyTo(output)
+              }
+            } ?: error("Could not read selected audio file")
+
+            if (!destFile.exists() || destFile.length() == 0L) {
+              destFile.delete()
+              error("Selected audio file is empty")
+            }
+
+            val durationMs =
+              runCatching {
+                val mmr = MediaMetadataRetriever()
+                try {
+                  mmr.setDataSource(destFile.absolutePath)
+                  mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                } finally {
+                  mmr.release()
+                }
+              }.getOrDefault(0L)
+
+            repository.saveNewRecording(
+              id = sessionId,
+              title = cleanTitle,
+              createdAtMs = System.currentTimeMillis(),
+              durationMs = durationMs,
+              audioFileName = destFile.name,
+            )
+          }
+        }
+      result
+        .onSuccess { session ->
+          onFeedback("Imported '${session.title}' — tap Transcribe to diarize")
+        }
+        .onFailure { err ->
+          onFeedback(err.message ?: "Could not import audio file")
+        }
+    }
+  }
 
   fun startRecording(title: String? = null) {
     if (audioPlayer.state.value.isPlaying) {
@@ -241,7 +321,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
           val result =
             diarizationClient.transcribeAndDiarizeRecording(
               audioFile = audioFile,
-              mimeType = AUDIO_MIME_MP4,
+              mimeType =
+                when (audioFile.extension.lowercase()) {
+                  "mp3" -> "audio/mpeg"
+                  "wav" -> "audio/wav"
+                  "ogg", "opus" -> "audio/ogg"
+                  "flac" -> "audio/flac"
+                  "webm" -> "audio/webm"
+                  "aac" -> "audio/aac"
+                  "amr" -> "audio/amr"
+                  "3gp" -> "audio/3gpp"
+                  else -> AUDIO_MIME_MP4
+                },
               durationMs = session.durationMs,
               settings = settings,
               speakerHintCount = speakerHintCount,

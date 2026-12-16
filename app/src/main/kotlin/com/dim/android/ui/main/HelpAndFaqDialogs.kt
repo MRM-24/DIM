@@ -4,7 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import androidx.core.net.toUri
+import com.dim.android.security.SecurityGuard
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -252,6 +253,60 @@ private val FAQ_ITEMS =
         "Under Guard → App Friction, select distracting apps such as social media or video feeds. You can keep 0m (Always ask on every launch) or set per-app / bulk Daily Time Limits (e.g., 15m, 30m, 1h, up to 720m/day) before pause screens appear—including mid-session alerts if you hit your limit while inside the app. By default DIM tracks foreground time locally (`dim_daily_app_usage`, paused immediately on screen-off and reset at midnight). Optionally granting Usage Access (`PACKAGE_USAGE_STATS`) queries OS daily usage locally ONLY for your friction-selected apps with zero off-device sharing. Resist Streaks (`dim_friction_wellbeing`) auto-reset Weekly (Monday) or Monthly (1st of month).",
     ),
     FaqItem(
+      category = "Market Watch",
+      question = "Where do Market Watch prices come from, and does it work offline?",
+      answer =
+        "Market Watch ships with a 70-item Dhaka retail baseline (vegetables, fish, meat, rice, oil, and spices) translated into English with BDT (৳) prices and Romanized local hints. Tap Sync Live anytime to fetch the latest public Trading Corporation of Bangladesh (TCB) daily retail report directly from tcb.gov.bd over HTTPS—no API key or account needed. Synced prices and your shopping list are cached locally in DataStore (`dim_market_watch`) so everything works smoothly offline.",
+    ),
+    FaqItem(
+      category = "Market Watch",
+      question = "What tools are inside the Market tab?",
+      answer =
+        "Beyond browsing prices by category, searching, and checking Best Value Today deals, the Market tab includes a Shopping List with custom weights/quantities and live BDT totals, a 500g Portion Guide, a Fair Price Checker to see whether a vendor's quote is fair or overpriced, a Market Price Quiz, and a 6-Season Bangladesh Produce Calendar.",
+    ),
+    FaqItem(
+      category = "Notes",
+      question = "How do Notes work with voice dictation?",
+      answer =
+        "Open Voice → Notes to create plain-text notes, bulleted lists, or interactive checklists with color tags, categories, and pinning. Tap Voice Append inside the editor to dictate directly into a note, or tap the Note icon on any dictation history entry, Daily Brief story, or Repo Radar project to save it straight into Notes—stored locally in DataStore (`dim_notes_store`).",
+    ),
+    FaqItem(
+      category = "Daily Brief",
+      question = "How does Daily Brief fetch headlines and convert currencies?",
+      answer =
+        "Daily Brief aggregates public RSS feeds from Bangladesh (The Daily Star, The Business Standard, Dhaka Tribune) and global outlets (BBC, Al Jazeera, The Guardian, DW, Ars Technica), extracting article cover thumbnails into visual cards and clustering duplicate headlines into one story with cross-source links. It also includes a BDT FX Converter and live Did You Know facts (powered by Wikipedia On This Day & live trivia, with a Fresh shuffle button).",
+    ),
+    FaqItem(
+      category = "Freebies & Perks",
+      question = "Where do Freebies & Perks offers come from?",
+      answer =
+        "Under News → Freebies & Perks, DIM aggregates live free games across Steam, Epic Games Store, GOG, Ubisoft Connect, Itch.io, Humble, and Fanatical (from Epic, GamerPower, and CheapShark 100%-off public APIs) alongside curated AI & Student offers (Google AI Pro Student, GitHub Student Pack, JetBrains, Figma Education, Notion, Azure, Perplexity, Canva), with store filters, cover artwork, USD value, expiry dates, and claim conditions.",
+    ),
+    FaqItem(
+      category = "Voice & Backup",
+      question = "Can I import external audio for diarization, dictate in Banglish, or back up my data?",
+      answer =
+        "Yes! In Voice → Record, tap Import Pre-Recorded Audio to bring in any MP3, M4A, WAV, or OGG file from your device for full speaker diarization. Under Settings → Language, choose Banglish (Romanized Bangla) for Latin-script Bengali messaging. Under Settings → Backup & Restore, export or restore your Notes, settings, custom vocabulary, triggers, and bookmarks anytime as a portable JSON file.",
+    ),
+    FaqItem(
+      category = "Repo Radar",
+      question = "What is Repo Radar and how does live GitHub discovery work?",
+      answer =
+        "Repo Radar helps you discover trending open-source projects and free alternatives to paid software (such as Notion, Photoshop, Figma, Slack, or Google Photos). It ships with a curated offline catalog and replacement stacks, and syncs live trending projects or custom searches directly from GitHub's public Search API.",
+    ),
+    FaqItem(
+      category = "Market Watch",
+      question = "Does Market Watch include Fish, Mutton, Beef, and Chicken?",
+      answer =
+        "Yes! The Fish & Meat category covers Rohu (Rui), Hilsa (Ilish), Pangas, Tilapia, Katla, Prawn (Chingri), Mutton (Khashi), Beef, Broiler Chicken, and Sonali Chicken with custom icons and live Bangladesh TCB daily sheet price sync.",
+    ),
+    FaqItem(
+      category = "Security",
+      question = "How does DIM protect itself from malicious third-party apps?",
+      answer =
+        "DIM hardens its entire attack surface: all internal services are unexported, allowTaskReparenting=false blocks task hijacking, Android 12+ setHideOverlayWindows + filterTouchesWhenObscured block tapjacking overlays, external links strictly enforce HTTPS-only CATEGORY_BROWSABLE intents (blocking javascript:/file:/intent: injection), TLS rejects cleartext and user-installed MITM CAs, all PendingIntents are FLAG_IMMUTABLE, BootReceiver accepts only OS-protected broadcasts, and untrusted JSON backups (2 MB) and audio imports (100 MB) are size-validated.",
+    ),
+    FaqItem(
       category = "Privacy & Terms",
       question = "Does the developer collect my voice recordings, firewall traffic, or API keys?",
       answer =
@@ -339,14 +394,15 @@ fun ApiKeyGuideDialog(
         Spacer(Modifier.size(6.dp))
         HorizontalDivider(color = dim.cardBorderSubtle)
 
-        Column(
+        LazyColumn(
           modifier =
             Modifier.weight(1f)
               .fillMaxWidth()
-              .verticalScroll(rememberScrollState())
               .padding(vertical = 12.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+          item {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -452,9 +508,7 @@ fun ApiKeyGuideDialog(
             Button(
               onClick = {
                 runCatching {
-                  context.startActivity(
-                    Intent(Intent.ACTION_VIEW, tutorial.url.toUri()),
-                  )
+                  SecurityGuard.safeOpenExternalUrl(context, tutorial.url)
                 }
               },
               shape = RoundedCornerShape(12.dp),
@@ -476,6 +530,8 @@ fun ApiKeyGuideDialog(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
+                    }
+          }
         }
 
         Row(
@@ -667,6 +723,38 @@ fun FaqDialog(
           }
         }
 
+        Spacer(Modifier.size(6.dp))
+        val faqCtx = LocalContext.current
+        GlassRowContainer(
+          onClick = {
+            runCatching { SecurityGuard.safeOpenExternalUrl(faqCtx, "https://t.me/Dim_24") }
+          },
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+              Text(
+                text = "Need help or want to suggest an update?",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+              )
+              Text(
+                text = "Message the author on Telegram (@Dim_24)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.Send,
+              contentDescription = "Open Telegram",
+              tint = MaterialTheme.dimColors.accentGoldBright,
+              modifier = Modifier.size(18.dp),
+            )
+          }
+        }
         Spacer(Modifier.size(6.dp))
         Row(
           modifier = Modifier.fillMaxWidth(),

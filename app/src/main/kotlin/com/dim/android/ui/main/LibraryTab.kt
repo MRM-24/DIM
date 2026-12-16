@@ -30,7 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Delete
@@ -171,7 +171,7 @@ private fun LibrarySegmentSwitcher(
     modifier =
       modifier
         .clip(containerShape)
-        .background(GlassSurfaceHigh.copy(alpha = 0.85f))
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f))
         .border(1.dp, dim.cardBorderSubtle, containerShape)
         .padding(4.dp),
     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -204,17 +204,17 @@ private fun LibrarySegmentButton(
 ) {
   val bgColor by
     animateColorAsState(
-      targetValue = if (selected) GoldenEggAmber.copy(alpha = 0.22f) else Color.Transparent,
+      targetValue = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else Color.Transparent,
       animationSpec = tween(durationMillis = 160),
       label = "lib_seg_bg",
     )
   val contentColor by
     animateColorAsState(
-      targetValue = if (selected) GoldenEggBright else GlassOnSurfaceVariant,
+      targetValue = if (selected) MaterialTheme.dimColors.accentGoldBright else MaterialTheme.colorScheme.onSurfaceVariant,
       animationSpec = tween(durationMillis = 160),
       label = "lib_seg_fg",
     )
-  val borderColor = if (selected) GoldenEggAmber.copy(alpha = 0.50f) else Color.Transparent
+  val borderColor = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.50f) else Color.Transparent
 
   Row(
     modifier =
@@ -454,7 +454,7 @@ private fun VoiceTriggersTab(
                 text = "“${trig.phrase}”",
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
-                color = GlassOnSurface,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
@@ -540,18 +540,19 @@ private fun VoiceTriggerEditorDialog(
       modifier = Modifier.fillMaxWidth(0.92f),
       cornerRadius = 24.dp,
     ) {
-      Column(
+      LazyColumn(
         modifier =
           Modifier
-            .padding(20.dp)
-            .verticalScroll(rememberScrollState()),
+            .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
+        item {
+          Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
           text = if (initial == null) "New Voice Trigger" else "Edit Voice Trigger",
           style = MaterialTheme.typography.titleLarge,
           fontWeight = FontWeight.Bold,
-          color = GlassOnSurface,
+          color = MaterialTheme.colorScheme.onSurface,
         )
 
         Text(
@@ -659,7 +660,7 @@ private fun VoiceTriggerEditorDialog(
                 Text("Drafting...")
               } else {
                 Icon(
-                  imageVector = Icons.Rounded.AutoAwesome,
+                  imageVector = Icons.Rounded.Bolt,
                   contentDescription = null,
                   modifier = Modifier.size(16.dp),
                 )
@@ -723,6 +724,8 @@ private fun VoiceTriggerEditorDialog(
           ) {
             Text("Save")
           }
+        }
+                }
         }
       }
     }

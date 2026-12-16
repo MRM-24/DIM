@@ -14,7 +14,7 @@ val Typography =
         fontWeight = FontWeight.Bold,
         fontSize = 23.sp,
         lineHeight = 30.sp,
-        letterSpacing = (-0.3).sp,
+        letterSpacing = (-0.5).sp,
       ),
     titleLarge =
       TextStyle(
@@ -22,7 +22,7 @@ val Typography =
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
-        letterSpacing = (-0.2).sp,
+        letterSpacing = (-0.35).sp,
       ),
     titleMedium =
       TextStyle(

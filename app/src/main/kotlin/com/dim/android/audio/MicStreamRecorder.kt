@@ -1,6 +1,8 @@
 package com.dim.android.audio
 
 import android.annotation.SuppressLint
+import android.content.Context
+import com.dim.android.data.MicInputSource
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -16,6 +18,8 @@ class MicStreamRecorder(
   private val micBoost: Boolean = true,
   private val targetRms: Float = 0.15f,
   private val maxGain: Float = 20.0f,
+  private val context: Context? = null,
+  private val micInputSource: MicInputSource = MicInputSource.AUTO,
 ) {
   private val running = AtomicBoolean(false)
   private val muted = AtomicBoolean(false)
@@ -56,17 +60,39 @@ class MicStreamRecorder(
       Thread(
         {
           var recorder: AudioRecord? = null
+          var routeSession: AudioRouteSession? = null
           try {
+            routeSession = context?.let { AudioInputRouter.acquireRoute(it, micInputSource) }
+            val audioSource =
+              if (routeSession?.preferredInputDevice != null && micInputSource != MicInputSource.PHONE_MIC) {
+                MediaRecorder.AudioSource.VOICE_COMMUNICATION
+              } else {
+                MediaRecorder.AudioSource.VOICE_RECOGNITION
+              }
             recorder =
               AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                audioSource,
                 sampleRate,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
                 bufferBytes,
               )
             if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+              recorder.release()
+              recorder =
+                AudioRecord(
+                  MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                  sampleRate,
+                  AudioFormat.CHANNEL_IN_MONO,
+                  AudioFormat.ENCODING_PCM_16BIT,
+                  bufferBytes,
+                )
+            }
+            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
               throw IllegalStateException("Microphone AudioRecord failed to initialize")
+            }
+            routeSession?.preferredInputDevice?.let { dev ->
+              runCatching { recorder.preferredDevice = dev }
             }
 
             val normalizer =
@@ -107,6 +133,7 @@ class MicStreamRecorder(
           } finally {
             runCatching { recorder?.stop() }
             runCatching { recorder?.release() }
+            runCatching { routeSession?.release() }
           }
         },
         "DimMicStream",

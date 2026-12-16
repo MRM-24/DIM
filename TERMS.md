@@ -46,6 +46,12 @@ DIM is free, open-source software licensed under the **GNU General Public Licens
 
 ---
 
+## 4b. Market Watch (Informational Price Estimates)
+- **Public Reference Data Only:** The **Market** tab (**Market Watch**) provides informational Dhaka retail price ranges in Bangladeshi Taka (`৳` / BDT) based on a built-in baseline and optional manual HTTPS syncs from public Trading Corporation of Bangladesh (`tcb.gov.bd`) daily reports.
+- **No Price Guarantee:** Real-world market prices fluctuate by neighborhood, stall, produce grade, and time of day. Market Watch estimates, trends, Fair Price Checker ratings, and Shopping List totals are provided strictly for personal budgeting convenience without warranty of accuracy.
+
+---
+
 ## 5. Age Eligibility
 - **EU / EEA / UK Users:** You must be **at least 16 years old** (or the minimum digital consent age permitted under applicable local law with verifiable parental/guardian consent) to use DIM.
 - **All Other Regions (International):** You must be **at least 13 years old** (or the minimum age required under applicable local law, with parent or legal guardian consent and supervision where required for minors).

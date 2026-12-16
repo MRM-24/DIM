@@ -3,6 +3,7 @@ package com.dim.android.gemini
 import com.dim.android.audio.AudioDsp
 import com.dim.android.data.DictationProvider
 import com.dim.android.data.DictationSettings
+import com.dim.android.data.LanguagePreset
 import com.dim.android.security.SecurityGuards
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -809,7 +810,11 @@ class DiarizationClient(private val http: OkHttpClient) {
   ): String {
     val langs =
       if (settings.languagePreset.codes.isNotEmpty()) {
-        "Preferred language codes: ${settings.languagePreset.codes.joinToString(", ")}. "
+        if (settings.languagePreset == LanguagePreset.BANGLISH) {
+          "Write all Bengali speech in natural Romanized Banglish using Latin letters only (never Bengali script), keeping English words in English. "
+        } else {
+          "Preferred language codes: ${settings.languagePreset.codes.joinToString(", ")}. "
+        }
       } else {
         ""
       }

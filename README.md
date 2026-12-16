@@ -18,7 +18,7 @@
   </p>
 </div>
 
-**DIM** is an open-source, privacy-first Android suite built with Kotlin, Jetpack Compose, and Material 3 (`minSdk 26`, `compileSdk 36`, `targetSdk 36`) inside a **5-tab obsidian-gold Glassmorphism UI** — delivering Bring-Your-Own-Key (BYOK) AI voice dictation, Voice Keyboard, Floating Mic Bubble, Voice Triggers, an inbuilt `.m4a` Room Recorder with multi-speaker diarization and time-synced playback, a local no-root per-app VPN firewall, and selective Mindful App Friction with Daily App Time Limits and local Digital Wellbeing & Resist Streaks.
+**DIM** is an open-source, privacy-first Android suite built with Kotlin, Jetpack Compose, and Material 3 (`minSdk 26`, `compileSdk 36`, `targetSdk 36`) inside a **6-tab obsidian-gold Glassmorphism UI** — delivering Bring-Your-Own-Key (BYOK) AI voice dictation, Voice Keyboard, Floating Mic Bubble, Voice Triggers, an inbuilt `.m4a` Room Recorder with multi-speaker diarization and time-synced playback, a local no-root per-app VPN firewall, and selective Mindful App Friction with Daily App Time Limits and local Digital Wellbeing & Resist Streaks.
 
 ---
 
@@ -63,13 +63,13 @@
 
 ---
 
-## Highlights & Features (v2.0)
+## Highlights & Features (v3.0)
 
-### Seamless In-Place Upgrade (`v1.0` → `v2.0`)
-- **Same Package ID & Signing Key:** `DIM v2.0` keeps `applicationId = "com.dim.android"` and increments `versionCode = 2` (`versionName = "2.0"`), so installing `DIM V2.0.apk` updates cleanly in place over `DIM V1.0.apk` without uninstalling.
+### Seamless In-Place Upgrade (`v1.0` → `v3.0`)
+- **Same Package ID & Signing Key:** `DIM v3.0` keeps `applicationId = "com.dim.android"` and increments `versionCode = 2` (`versionName = "2.0"`), so installing `DIM V2.0.apk` updates cleanly in place over `DIM V1.0.apk` without uninstalling.
 - **All Local Data Preserved:** Encrypted BYOK API keys, dictation history, custom vocabulary, Voice Triggers, Net Firewall rules, Studio recordings/metadata, and Digital Wellbeing & Resist Streak history migrate seamlessly (`CURRENT_TERMS_VERSION = 4` prompts quick review of updated terms).
 
-### 5-Tab Glassmorphism Architecture
+### 6-Tab Glassmorphism Architecture
 Navigate seamlessly across `FloatingGlassNavigationBar` under a unified `BrandedTopBar` showing live **Guard** (`Guard` / `Guard · N`) and **Dictation** (`Gemini` / `Groq` / `OpenAI`) status pills:
 
 1. **Dictate (`HomeTab`)**
@@ -101,7 +101,12 @@ Navigate seamlessly across `FloatingGlassNavigationBar` under a unified `Branded
    - **Dictionary (`DictionaryTab`):** Store up to **1,000 Custom Vocabulary** terms (plus quick suggestions) for names, technical jargon, and multilingual/Banglish accuracy.
    - **Triggers:** Create, edit, toggle, and delete **Voice Triggers** (`PHRASE`, `EXACT`, `PREFIX`) supporting both offline **Text Snippets** (`SNIPPET`) and **Custom AI Prompt Triggers** (`AI_INSTRUCTION`, including an optional **AI Draft Instruction** helper).
 
-5. **Settings (`SettingsTab`)**
+5. **Market (`MarketWatchTab` — Dhaka Retail Price Tracker & Shopping Budget)**
+   - **70-Item English Dhaka Catalog with Custom Cartoon Produce Art:** Browse vegetables, fish, meat, rice, cooking oil, lentils, eggs, and spices with 72 custom transparent WebP illustrations and subtle Romanized local hints (e.g., *Alu*, *Lomba Begun*, *Lal Shak*) for instant recognition in English.
+   - **Live TCB Sync & Offline Cache:** Works offline out of the box and caches synced prices + shopping lists in Jetpack DataStore (`dim_market_watch`). Tap **Sync Live** to fetch and natively parse public Trading Corporation of Bangladesh (`tcb.gov.bd`) `.xlsx` reports with automatic Bangla-to-English translation.
+   - **Shopping List & Market Tools:** Interactive shopping budget with custom weight/quantity controls, floating live total dock, **Best Value Today** highlights, **500g Portion Guide**, **Fair Price Checker**, **Market Price Quiz**, and **6-Season Produce Calendar**.
+
+6. **Settings (`SettingsTab`)**
    - Multi-provider BYOK API keys & models (**Google Gemini**, **Groq**, **OpenAI**), default **Speaker Diarization**, Transcription & Tone defaults, Language presets (`Auto-Detect (85+)`, `English + Bangla`, `Bangla (bn-BD)`, `English (en-US)`), Quiet-Mic AGC Boost, Silence Auto-Stop, **DIM Voice Keyboard**, **Floating Mic Bubble** (size `38–72 dp`, opacity `30%–100%`, trigger mode, Per-App Overlay Filter with 1-tap **Exclude All Detected Games**), Retention Policy, Net Firewall & App Friction quick controls (plus optional Usage Access status), Security Hardening summary, built-in **API Key Guides**, searchable **FAQ**, and **Terms / Privacy / License** viewer.
 
 ---

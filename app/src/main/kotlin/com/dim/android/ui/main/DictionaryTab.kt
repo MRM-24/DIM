@@ -84,16 +84,7 @@ fun DictionaryTab(
               horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
               Box(
-                modifier =
-                  Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
-                    .border(
-                      1.dp,
-                      MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                      RoundedCornerShape(11.dp),
-                    ),
+                modifier = Modifier.size(32.dp),
                 contentAlignment = Alignment.Center,
               ) {
                 Icon(

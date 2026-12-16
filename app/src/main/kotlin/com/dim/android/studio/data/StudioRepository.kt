@@ -92,6 +92,13 @@ class StudioRepository internal constructor(
     return File(recordingsDir, "rec_$safeId.m4a")
   }
 
+  fun createImportedAudioFile(sessionId: String, extension: String): File {
+    if (!recordingsDir.exists()) recordingsDir.mkdirs()
+    val safeId = sanitizeId(sessionId)
+    val cleanExt = extension.lowercase().filter { it.isLetterOrDigit() }.ifBlank { "m4a" }.take(6)
+    return File(recordingsDir, "imp_${safeId}.$cleanExt")
+  }
+
   fun audioFileFor(session: RecordingSession): File {
     if (!recordingsDir.exists()) recordingsDir.mkdirs()
     val safeName = File(session.audioFileName).name

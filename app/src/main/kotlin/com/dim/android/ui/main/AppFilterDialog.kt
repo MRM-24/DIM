@@ -112,16 +112,7 @@ fun AppFilterDialog(
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           Box(
-            modifier =
-              Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
-                .border(
-                  1.dp,
-                  MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                  RoundedCornerShape(10.dp),
-                ),
+            modifier = Modifier.size(32.dp),
             contentAlignment = Alignment.Center,
           ) {
             Icon(

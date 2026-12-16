@@ -40,8 +40,11 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -143,23 +146,9 @@ fun DimBackdrop(
             center = Offset(size.width * 0.86f, size.height * 0.08f),
             radius = size.minDimension * 0.92f,
           )
-        val indigoMidGlow =
-          Brush.radialGradient(
-            colors = listOf(Color(0x36233054), Color(0x121A2440), Color.Transparent),
-            center = Offset(size.width * 0.12f, size.height * 0.45f),
-            radius = size.minDimension * 1.05f,
-          )
-        val goldBottomGlow =
-          Brush.radialGradient(
-            colors = listOf(Color(0x18F7B731), Color.Transparent),
-            center = Offset(size.width * 0.78f, size.height * 0.92f),
-            radius = size.minDimension * 0.78f,
-          )
         onDrawBehind {
           drawRect(brush = baseVertical)
-          drawRect(brush = indigoMidGlow)
           drawRect(brush = goldTopGlow)
-          drawRect(brush = goldBottomGlow)
         }
       }
     } else {
@@ -175,7 +164,7 @@ fun DimBackdrop(
 @Composable
 fun GlassCard(
   modifier: Modifier = Modifier,
-  cornerRadius: Dp = 22.dp,
+  cornerRadius: Dp = 16.dp,
   highlighted: Boolean = false,
   highlightColor: Color = MaterialTheme.dimColors.accentGold,
   contentPadding: PaddingValues = PaddingValues(16.dp),
@@ -230,17 +219,19 @@ fun GlassCard(
       content = content,
     )
   } else {
+    val dim = MaterialTheme.dimColors
     val containerColor =
-      if (highlighted) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
-      } else {
-        MaterialTheme.colorScheme.surface
+      when {
+        highlighted && dim.isLight -> highlightColor.copy(alpha = 0.08f)
+        highlighted -> MaterialTheme.colorScheme.surfaceContainerLow
+        dim.isLight -> MaterialTheme.colorScheme.surface
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
       }
-    val borderColor =
+    val borderStroke =
       if (highlighted) {
-        highlightColor.copy(alpha = 0.55f)
+        BorderStroke(1.dp, highlightColor.copy(alpha = if (dim.isLight) 0.42f else 0.48f))
       } else {
-        MaterialTheme.colorScheme.outlineVariant
+        null
       }
     val clickModifier =
       if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
@@ -249,8 +240,8 @@ fun GlassCard(
       modifier = modifier.fillMaxWidth().clip(shape).then(clickModifier),
       shape = shape,
       color = containerColor,
-      border = BorderStroke(1.dp, borderColor),
-      shadowElevation = 1.dp,
+      border = borderStroke,
+      shadowElevation = 0.dp,
       tonalElevation = 0.dp,
     ) {
       Column(modifier = Modifier.padding(contentPadding), content = content)
@@ -289,23 +280,25 @@ fun GlassRowContainer(
       content = content,
     )
   } else {
+    val dim = MaterialTheme.dimColors
     val containerColor =
-      if (selected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
-      } else {
-        MaterialTheme.colorScheme.surface
+      when {
+        selected && dim.isLight -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.40f)
+        dim.isLight -> MaterialTheme.colorScheme.surface
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
       }
-    val borderColor =
+    val rowBorder =
       if (selected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (dim.isLight) 0.50f else 0.55f))
       } else {
-        MaterialTheme.colorScheme.outlineVariant
+        null
       }
     Surface(
       modifier = modifier.fillMaxWidth().clip(shape).then(clickModifier),
       shape = shape,
       color = containerColor,
-      border = BorderStroke(1.dp, borderColor),
+      border = rowBorder,
       shadowElevation = 0.dp,
       tonalElevation = 0.dp,
     ) {
@@ -362,13 +355,15 @@ fun BrandedTopBar(
   onGuardStatusClick: () -> Unit,
   modifier: Modifier = Modifier,
   onHelpClick: (() -> Unit)? = null,
+  isSettingsOpen: Boolean = false,
+  onSettingsClick: (() -> Unit)? = null,
 ) {
   val dim = MaterialTheme.dimColors
   val barModifier =
     if (dim.isGlass) {
       Modifier.background(GlassTopBarBg)
     } else {
-      Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+      Modifier.background(MaterialTheme.colorScheme.background)
     }
 
   Column(modifier = modifier.fillMaxWidth().then(barModifier).statusBarsPadding()) {
@@ -388,25 +383,14 @@ fun BrandedTopBar(
           contentScale = ContentScale.Fit,
           modifier = Modifier.size(34.dp),
         )
-        Column {
-          Text(
-            text = "DIM",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-          Text(
-            text = "Voice & Net Guard",
-            style = MaterialTheme.typography.labelSmall,
-            fontSize = 10.5.sp,
-            lineHeight = 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
-        }
+        Text(
+          text = "DIM",
+          style = MaterialTheme.typography.titleLarge,
+          fontWeight = FontWeight.Bold,
+          color = MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
       }
 
       Row(
@@ -417,10 +401,8 @@ fun BrandedTopBar(
           Box(
             modifier =
               Modifier
-                .size(30.dp)
+                .size(38.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
-                .border(1.dp, dim.cardBorderSubtle, CircleShape)
                 .clickable(
                   role = Role.Button,
                   onClick = onHelpClick,
@@ -431,7 +413,33 @@ fun BrandedTopBar(
               imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
               contentDescription = "Help and FAQ",
               tint = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.size(16.dp),
+              modifier = Modifier.size(20.dp),
+            )
+          }
+        }
+        if (onSettingsClick != null) {
+          Box(
+            modifier =
+              Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(
+                  if (isSettingsOpen) MaterialTheme.colorScheme.primaryContainer
+                  else Color.Transparent,
+                )
+                .clickable(
+                  role = Role.Button,
+                  onClick = onSettingsClick,
+                ),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Settings,
+              contentDescription = "Settings",
+              tint =
+                if (isSettingsOpen) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(20.dp),
             )
           }
         }
@@ -454,22 +462,21 @@ fun BrandedTopBar(
           accentColor = if (isDictationReady) dim.readyGreen else dim.warningAmber,
           containerColor = if (isDictationReady) dim.readyContainer else dim.warningContainer,
           borderColor = if (isDictationReady) dim.readyBorder else dim.warningBorder,
-          showDot = true,
+          icon = Icons.Rounded.GraphicEq,
           onClick = onDictationStatusClick,
         )
       }
     }
 
-    Box(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .height(0.75.dp)
-          .background(
-            if (dim.isGlass) Color.White.copy(alpha = 0.08f)
-            else MaterialTheme.colorScheme.outlineVariant,
-          ),
-    )
+    if (dim.isGlass) {
+      Box(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .height(0.75.dp)
+            .background(Color.White.copy(alpha = 0.08f)),
+      )
+    }
   }
 }
 
@@ -481,15 +488,15 @@ private data class NavTabItem(
 
 private val NavTabs =
   listOf(
-    NavTabItem(0, "Dictate", Icons.Rounded.Mic),
-    NavTabItem(1, "Record", Icons.Rounded.GraphicEq),
-    NavTabItem(2, "Guard", Icons.Rounded.Shield),
-    NavTabItem(3, "Library", Icons.Rounded.Book),
-    NavTabItem(4, "Settings", Icons.Rounded.Settings),
+    NavTabItem(0, "Voice", Icons.Rounded.Mic),
+    NavTabItem(1, "Guard", Icons.Rounded.Shield),
+    NavTabItem(2, "Market", Icons.Rounded.Storefront),
+    NavTabItem(3, "News", Icons.Rounded.Newspaper),
+    NavTabItem(4, "Radar", Icons.Rounded.Explore),
   )
 
 /**
- * Floating frosted pill NavigationBar for Modern Glass 5-tab navigation.
+ * Floating frosted pill NavigationBar for Modern Glass 6-tab navigation.
  */
 @Composable
 fun FloatingGlassNavigationBar(
@@ -498,98 +505,177 @@ fun FloatingGlassNavigationBar(
   modifier: Modifier = Modifier,
 ) {
   val dim = MaterialTheme.dimColors
-  val pillShape = RoundedCornerShape(28.dp)
 
-  Box(
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .navigationBarsPadding()
-        .padding(horizontal = 12.dp, vertical = 10.dp),
-    contentAlignment = Alignment.Center,
-  ) {
-    val containerModifier =
-      if (dim.isGlass) {
-        Modifier
+  if (dim.isGlass) {
+    val pillShape = RoundedCornerShape(28.dp)
+    Box(
+      modifier =
+        modifier
           .fillMaxWidth()
-          .shadow(elevation = 18.dp, shape = pillShape, clip = false)
-          .clip(pillShape)
-          .background(brush = GlassNavBg, shape = pillShape)
-          .border(width = 1.dp, brush = GlassNavBorder, shape = pillShape)
-      } else {
-        Modifier
-          .fillMaxWidth()
-          .shadow(elevation = 8.dp, shape = pillShape, clip = false)
-          .clip(pillShape)
-          .background(color = MaterialTheme.colorScheme.surface, shape = pillShape)
-          .border(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant, shape = pillShape)
-      }
-
-    Row(
-      modifier = containerModifier.padding(horizontal = 5.dp, vertical = 5.dp),
-      horizontalArrangement = Arrangement.spacedBy(2.dp),
-      verticalAlignment = Alignment.CenterVertically,
+          .navigationBarsPadding()
+          .padding(horizontal = 12.dp, vertical = 10.dp),
+      contentAlignment = Alignment.Center,
     ) {
-      NavTabs.forEach { tab ->
-        val selected = selectedTab == tab.index
-        val indicatorColor by
-          animateColorAsState(
-            targetValue =
-              when {
-                selected && dim.isGlass -> GoldenEggAmber.copy(alpha = 0.20f)
-                selected -> MaterialTheme.colorScheme.primaryContainer
-                else -> Color.Transparent
-              },
-            animationSpec = tween(durationMillis = 180),
-            label = "nav_indicator_${tab.index}",
-          )
-        val contentColor by
-          animateColorAsState(
-            targetValue =
-              when {
-                selected && dim.isGlass -> GoldenEggBright
-                selected -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-              },
-            animationSpec = tween(durationMillis = 180),
-            label = "nav_content_${tab.index}",
-          )
-        val indicatorBorderColor =
-          if (selected && dim.isGlass) GoldenEggAmber.copy(alpha = 0.45f) else Color.Transparent
-
-        Box(
-          modifier =
-            Modifier
-              .weight(1f)
-              .clip(RoundedCornerShape(22.dp))
-              .background(indicatorColor)
-              .border(width = 1.dp, color = indicatorBorderColor, shape = RoundedCornerShape(22.dp))
-              .clickable(
-                role = Role.Tab,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = { onSelectTab(tab.index) },
-              )
-              .padding(vertical = 7.dp, horizontal = 1.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-          ) {
-            Icon(
-              imageVector = tab.icon,
-              contentDescription = tab.label,
-              tint = contentColor,
-              modifier = Modifier.size(19.dp),
+      Row(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .shadow(elevation = 18.dp, shape = pillShape, clip = false)
+            .clip(pillShape)
+            .background(brush = GlassNavBg, shape = pillShape)
+            .border(width = 1.dp, brush = GlassNavBorder, shape = pillShape)
+            .padding(horizontal = 5.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        NavTabs.forEach { tab ->
+          val selected = selectedTab == tab.index
+          val indicatorColor by
+            animateColorAsState(
+              targetValue = if (selected) GoldenEggAmber.copy(alpha = 0.20f) else Color.Transparent,
+              animationSpec = tween(durationMillis = 180),
+              label = "nav_indicator_${tab.index}",
             )
+          val contentColor by
+            animateColorAsState(
+              targetValue = if (selected) GoldenEggBright else MaterialTheme.colorScheme.onSurfaceVariant,
+              animationSpec = tween(durationMillis = 180),
+              label = "nav_content_${tab.index}",
+            )
+          val indicatorBorderColor =
+            if (selected) GoldenEggAmber.copy(alpha = 0.45f) else Color.Transparent
+
+          Box(
+            modifier =
+              Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(22.dp))
+                .background(indicatorColor)
+                .border(width = 1.dp, color = indicatorBorderColor, shape = RoundedCornerShape(22.dp))
+                .clickable(
+                  role = Role.Tab,
+                  interactionSource = remember { MutableInteractionSource() },
+                  indication = null,
+                  onClick = { onSelectTab(tab.index) },
+                )
+                .padding(vertical = 7.dp, horizontal = 1.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Column(
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+              Icon(
+                imageVector = tab.icon,
+                contentDescription = tab.label,
+                tint = contentColor,
+                modifier = Modifier.size(19.dp),
+              )
+              Text(
+                text = tab.label,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
+        }
+      }
+    }
+  } else {
+    // Native Material 3 Docked Bottom Navigation Bar (AMOLED Dark & Light)
+    val barBg =
+      if (dim.isLight) MaterialTheme.colorScheme.surface
+      else Color(0xFF0A0C10)
+    Column(
+      modifier = modifier.fillMaxWidth().background(barBg).navigationBarsPadding(),
+    ) {
+      Box(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .height(0.6.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)),
+      )
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        NavTabs.forEach { tab ->
+          val selected = selectedTab == tab.index
+          val pillColor by
+            animateColorAsState(
+              targetValue =
+                if (selected) MaterialTheme.colorScheme.primaryContainer
+                else Color.Transparent,
+              animationSpec = tween(durationMillis = 160),
+              label = "m3_nav_pill_${tab.index}",
+            )
+          val iconTint by
+            animateColorAsState(
+              targetValue =
+                if (selected) {
+                  if (dim.isLight) MaterialTheme.colorScheme.onPrimaryContainer
+                  else MaterialTheme.colorScheme.primary
+                } else {
+                  MaterialTheme.colorScheme.onSurfaceVariant
+                },
+              animationSpec = tween(durationMillis = 160),
+              label = "m3_nav_icon_${tab.index}",
+            )
+          val labelColor by
+            animateColorAsState(
+              targetValue =
+                if (selected) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+              animationSpec = tween(durationMillis = 160),
+              label = "m3_nav_label_${tab.index}",
+            )
+
+          Column(
+            modifier =
+              Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(
+                  role = Role.Tab,
+                  interactionSource = remember { MutableInteractionSource() },
+                  indication = null,
+                  onClick = { onSelectTab(tab.index) },
+                )
+                .padding(vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+          ) {
+            Box(
+              modifier =
+                Modifier
+                  .width(44.dp)
+                  .height(28.dp)
+                  .clip(CircleShape)
+                  .background(pillColor),
+              contentAlignment = Alignment.Center,
+            ) {
+              Icon(
+                imageVector = tab.icon,
+                contentDescription = tab.label,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+              )
+            }
             Text(
               text = tab.label,
               style = MaterialTheme.typography.labelSmall,
               fontSize = 10.sp,
               lineHeight = 13.sp,
               fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-              color = contentColor,
+              color = labelColor,
               maxLines = 1,
               softWrap = false,
               overflow = TextOverflow.Ellipsis,
@@ -625,9 +711,12 @@ fun StatusPill(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    if (showDot) {
-      Box(
-        modifier = Modifier.size(7.dp).clip(CircleShape).background(accentColor),
+    if (showDot && icon == null) {
+      Icon(
+        imageVector = Icons.Rounded.Check,
+        contentDescription = null,
+        tint = accentColor,
+        modifier = Modifier.size(12.dp),
       )
     }
     if (icon != null) {

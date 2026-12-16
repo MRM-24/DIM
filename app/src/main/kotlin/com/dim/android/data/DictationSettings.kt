@@ -14,6 +14,12 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
+enum class AppThemeMode(val label: String, val shortLabel: String, val description: String) {
+  AMOLED_DARK("AMOLED Dark", "AMOLED", "True pitch-black OLED surfaces with warm gold"),
+  LIGHT("Light", "Light", "Crisp white canvas with refined golden accents"),
+  CLASSIC_GLASS("Classic Glass", "Classic", "Original obsidian & golden-egg glassmorphism"),
+}
+
 enum class DictationProvider(val label: String, val shortLabel: String) {
   GEMINI("Gemini (Live + Batch)", "Gemini"),
   GROQ("Groq (Whisper Large v3)", "Groq"),
@@ -37,6 +43,7 @@ enum class LanguagePreset(
 ) {
   AUTO("Auto-Detect (85+)", emptyList(), null),
   ENGLISH_BANGLA("English + Bangla", listOf("en-US", "bn-BD"), null),
+  BANGLISH("Banglish (Romanized Bangla)", listOf("bn-BD", "en-US"), null),
   BANGLA_ONLY("Bangla (bn-BD)", listOf("bn-BD"), "bn"),
   ENGLISH_ONLY("English (en-US)", listOf("en-US"), "en"),
 }
@@ -85,6 +92,32 @@ enum class ContextToneMode(
   ACADEMIC("Academic", "Academic", "Structured, formal academic tone"),
 }
 
+enum class MicInputSource(
+  val label: String,
+  val description: String,
+) {
+  AUTO("Auto (Prefer Bluetooth when connected)", "Uses connected Bluetooth neckband/headset mic, otherwise phone mic"),
+  PHONE_MIC("Phone Microphone Only", "Always uses your phone's built-in mic even while Bluetooth is connected"),
+  BLUETOOTH_MIC("Bluetooth Headset / Neckband", "Routes recording to your connected Bluetooth mic (falls back to phone if disconnected)"),
+}
+
+enum class CommuteVoiceType(
+  val label: String,
+  val description: String,
+) {
+  DEFAULT("System Default", "Uses your device's default English voice"),
+  FEMALE("Female Voice", "Selects a clear female English voice"),
+  MALE("Male Voice", "Selects a clear male English voice"),
+}
+
+enum class CommuteBriefDepth(
+  val label: String,
+  val description: String,
+) {
+  HEADLINES_ONLY("Headlines Only", "FX, bazaar highlights & top headlines"),
+  FULL_STORIES("Full News Summaries", "Headlines plus full article summaries"),
+}
+
 data class DictationSettings(
   val provider: DictationProvider = DictationProvider.GEMINI,
   val apiKey: String = "",
@@ -117,6 +150,7 @@ data class DictationSettings(
   val hapticFeedback: Boolean = true,
   val retentionPolicy: RetentionPolicy = RetentionPolicy.SEVEN_DAYS,
   val customVocabulary: List<String> = emptyList(),
+  val banglishOverrides: Map<String, String> = emptyMap(),
   val voiceTriggers: List<VoiceTrigger> = emptyList(),
   val frictionEnabled: Boolean = false,
   val frictionTargetApps: Set<String> = emptySet(),
@@ -125,6 +159,18 @@ data class DictationSettings(
   val frictionCooldownMinutes: Int = 5,
   val frictionPrompts: List<String> = MindfulFrictionDefaults.DEFAULT_PROMPTS,
   val frictionLastRefreshedMs: Long = 0L,
+  val focusScheduleEnabled: Boolean = false,
+  val focusScheduleStartHour: Int = 22,
+  val focusScheduleEndHour: Int = 7,
+  val focusScheduleExtraWaitSeconds: Int = 10,
+  val clipboardPrivacyGuard: Boolean = true,
+  val autoProviderFailover: Boolean = true,
+  val commuteVoiceType: CommuteVoiceType = CommuteVoiceType.DEFAULT,
+  val commuteBriefDepth: CommuteBriefDepth = CommuteBriefDepth.HEADLINES_ONLY,
+  val micInputSource: MicInputSource = MicInputSource.AUTO,
+  val handsFreeOfflineSpeech: Boolean = false,
+  val commuteSpeechRate: Float = 1.0f,
+  val themeMode: AppThemeMode = AppThemeMode.AMOLED_DARK,
   val acceptedTermsVersion: Int = 0,
 ) {
   fun keyFor(target: DictationProvider = provider): String =
@@ -149,6 +195,18 @@ data class DictationSettings(
   companion object {
     const val CURRENT_TERMS_VERSION = 4
 
+    internal fun sanitizeBanglishOverrides(raw: Map<String, String>): Map<String, String> =
+      raw
+        .entries
+        .mapNotNull { (k, v) ->
+          val cleanK = k.trim().lowercase()
+          val cleanV = v.trim()
+          if (cleanK.isEmpty() || cleanV.isEmpty() || cleanK.length > 64 || cleanV.length > 64) null
+          else cleanK to cleanV
+        }
+        .take(500)
+        .toMap()
+
     internal fun sanitizeDailyLimits(raw: Map<String, Int>): Map<String, Int> =
       raw
         .mapNotNull { (pkg, mins) ->
@@ -157,6 +215,42 @@ data class DictationSettings(
           if (cleanPkg.isEmpty() || clamped <= 0) null else cleanPkg to clamped
         }
         .toMap()
+  }
+}
+
+
+object FocusScheduleHelper {
+  fun isWithinWindow(hour24: Int, startHour: Int, endHour: Int): Boolean {
+    val h = ((hour24 % 24) + 24) % 24
+    val s = ((startHour % 24) + 24) % 24
+    val e = ((endHour % 24) + 24) % 24
+    if (s == e) return true
+    return if (s < e) {
+      h in s until e
+    } else {
+      h >= s || h < e
+    }
+  }
+
+  fun effectiveWaitSeconds(settings: DictationSettings, hour24: Int): Int {
+    val base = settings.frictionWaitSeconds.coerceIn(1, 60)
+    if (!settings.focusScheduleEnabled) return base
+    return if (isWithinWindow(hour24, settings.focusScheduleStartHour, settings.focusScheduleEndHour)) {
+      (base + settings.focusScheduleExtraWaitSeconds.coerceIn(0, 45)).coerceAtMost(60)
+    } else {
+      base
+    }
+  }
+
+  fun formatHour(hour24: Int): String {
+    val h = ((hour24 % 24) + 24) % 24
+    val ampm = if (h < 12) "AM" else "PM"
+    val h12 = when {
+      h == 0 -> 12
+      h > 12 -> h - 12
+      else -> h
+    }
+    return "$h12 $ampm"
   }
 }
 
@@ -174,6 +268,7 @@ class SettingsStore(context: Context) {
     val groqKey = KeystoreCrypto.decrypt(prefs.getString(KEY_GROQ_ENCRYPTED, "") ?: "")
     val openaiKey = KeystoreCrypto.decrypt(prefs.getString(KEY_OPENAI_ENCRYPTED, "") ?: "")
     val vocab = decodeStringList(KEY_CUSTOM_VOCAB)
+    val banglishOverrides = decodeBanglishOverrides()
     val excluded = decodeStringList(KEY_EXCLUDED_APPS).toSet()
     val allowed = decodeStringList(KEY_ALLOWED_APPS).toSet()
     val triggers = decodeVoiceTriggers()
@@ -224,6 +319,7 @@ class SettingsStore(context: Context) {
       retentionPolicy =
         enumByName(prefs.getString(KEY_RETENTION, null), RetentionPolicy.SEVEN_DAYS),
       customVocabulary = vocab.take(1000),
+      banglishOverrides = banglishOverrides,
       voiceTriggers = triggers.take(200),
       frictionEnabled = prefs.getBoolean(KEY_FRICTION_ENABLED, false),
       frictionTargetApps = frictionApps,
@@ -232,6 +328,20 @@ class SettingsStore(context: Context) {
       frictionCooldownMinutes = prefs.getInt(KEY_FRICTION_COOLDOWN_MIN, 5).coerceIn(1, 120),
       frictionPrompts = frictionPrompts.take(200),
       frictionLastRefreshedMs = prefs.getLong(KEY_FRICTION_LAST_REFRESHED, 0L),
+      focusScheduleEnabled = prefs.getBoolean(KEY_FOCUS_SCHED_ENABLED, false),
+      focusScheduleStartHour = prefs.getInt(KEY_FOCUS_SCHED_START, 22).coerceIn(0, 23),
+      focusScheduleEndHour = prefs.getInt(KEY_FOCUS_SCHED_END, 7).coerceIn(0, 23),
+      focusScheduleExtraWaitSeconds = prefs.getInt(KEY_FOCUS_SCHED_EXTRA_SEC, 10).coerceIn(0, 45),
+      clipboardPrivacyGuard = prefs.getBoolean(KEY_CLIPBOARD_PRIVACY_GUARD, true),
+      autoProviderFailover = prefs.getBoolean(KEY_AUTO_PROVIDER_FAILOVER, true),
+      commuteVoiceType =
+        enumByName(prefs.getString(KEY_COMMUTE_VOICE_TYPE, null), CommuteVoiceType.DEFAULT),
+      commuteBriefDepth =
+        enumByName(prefs.getString(KEY_COMMUTE_DEPTH, null), CommuteBriefDepth.HEADLINES_ONLY),
+      micInputSource = enumByName(prefs.getString(KEY_MIC_INPUT_SOURCE, null), MicInputSource.AUTO),
+      handsFreeOfflineSpeech = prefs.getBoolean(KEY_HANDS_FREE_OFFLINE, false),
+      commuteSpeechRate = prefs.getFloat(KEY_COMMUTE_RATE, 1.0f).coerceIn(0.75f, 1.5f),
+      themeMode = enumByName(prefs.getString(KEY_THEME_MODE, null), AppThemeMode.AMOLED_DARK),
       acceptedTermsVersion = prefs.getInt(KEY_TERMS_VERSION, 0),
     )
   }
@@ -244,6 +354,13 @@ class SettingsStore(context: Context) {
   private fun decodeVoiceTriggers(): List<VoiceTrigger> {
     val raw = prefs.getString(KEY_VOICE_TRIGGERS, "[]") ?: "[]"
     return runCatching { json.decodeFromString<List<VoiceTrigger>>(raw) }.getOrDefault(emptyList())
+  }
+
+  private fun decodeBanglishOverrides(): Map<String, String> {
+    val raw = prefs.getString(KEY_BANGLISH_OVERRIDES, null) ?: return emptyMap()
+    return runCatching {
+      DictationSettings.sanitizeBanglishOverrides(json.decodeFromString<Map<String, String>>(raw))
+    }.getOrDefault(emptyMap())
   }
 
   private fun decodeDailyLimitsMap(): Map<String, Int> {
@@ -315,6 +432,11 @@ class SettingsStore(context: Context) {
     if (sanitizedLimits != next.frictionAppDailyLimitsMinutes) {
       next = next.copy(frictionAppDailyLimitsMinutes = sanitizedLimits)
     }
+    val sanitizedBanglish = DictationSettings.sanitizeBanglishOverrides(next.banglishOverrides)
+    if (sanitizedBanglish != next.banglishOverrides) {
+      next = next.copy(banglishOverrides = sanitizedBanglish)
+    }
+    val banglishOverridesChanged = prev.banglishOverrides != next.banglishOverrides
     val frictionDailyLimitsChanged =
       prev.frictionAppDailyLimitsMinutes != next.frictionAppDailyLimitsMinutes
 
@@ -347,9 +469,24 @@ class SettingsStore(context: Context) {
         putInt(KEY_FRICTION_WAIT_SEC, next.frictionWaitSeconds.coerceIn(1, 60))
         putInt(KEY_FRICTION_COOLDOWN_MIN, next.frictionCooldownMinutes.coerceIn(1, 120))
         putLong(KEY_FRICTION_LAST_REFRESHED, next.frictionLastRefreshedMs)
+        putBoolean(KEY_FOCUS_SCHED_ENABLED, next.focusScheduleEnabled)
+        putInt(KEY_FOCUS_SCHED_START, next.focusScheduleStartHour.coerceIn(0, 23))
+        putInt(KEY_FOCUS_SCHED_END, next.focusScheduleEndHour.coerceIn(0, 23))
+        putInt(KEY_FOCUS_SCHED_EXTRA_SEC, next.focusScheduleExtraWaitSeconds.coerceIn(0, 45))
+        putBoolean(KEY_CLIPBOARD_PRIVACY_GUARD, next.clipboardPrivacyGuard)
+        putBoolean(KEY_AUTO_PROVIDER_FAILOVER, next.autoProviderFailover)
+        putString(KEY_COMMUTE_VOICE_TYPE, next.commuteVoiceType.name)
+        putString(KEY_COMMUTE_DEPTH, next.commuteBriefDepth.name)
+        putString(KEY_MIC_INPUT_SOURCE, next.micInputSource.name)
+        putBoolean(KEY_HANDS_FREE_OFFLINE, next.handsFreeOfflineSpeech)
+        putFloat(KEY_COMMUTE_RATE, next.commuteSpeechRate.coerceIn(0.75f, 1.5f))
+        putString(KEY_THEME_MODE, next.themeMode.name)
         putInt(KEY_TERMS_VERSION, next.acceptedTermsVersion)
         if (vocabChanged) {
           putString(KEY_CUSTOM_VOCAB, json.encodeToString(next.customVocabulary))
+        }
+        if (banglishOverridesChanged) {
+          putString(KEY_BANGLISH_OVERRIDES, json.encodeToString(next.banglishOverrides))
         }
         if (excludedChanged) {
           putString(KEY_EXCLUDED_APPS, json.encodeToString(next.excludedApps.toList().sorted()))
@@ -412,6 +549,7 @@ class SettingsStore(context: Context) {
     private const val KEY_HAPTIC = "haptic_feedback"
     private const val KEY_RETENTION = "retention_policy"
     private const val KEY_CUSTOM_VOCAB = "custom_vocabulary"
+    private const val KEY_BANGLISH_OVERRIDES = "banglish_overrides"
     private const val KEY_VOICE_TRIGGERS = "voice_triggers"
     private const val KEY_FRICTION_ENABLED = "friction_enabled"
     private const val KEY_FRICTION_TARGET_APPS = "friction_target_apps"
@@ -420,6 +558,18 @@ class SettingsStore(context: Context) {
     private const val KEY_FRICTION_COOLDOWN_MIN = "friction_cooldown_minutes"
     private const val KEY_FRICTION_PROMPTS = "friction_prompts"
     private const val KEY_FRICTION_LAST_REFRESHED = "friction_last_refreshed_ms"
+    private const val KEY_FOCUS_SCHED_ENABLED = "focus_schedule_enabled"
+    private const val KEY_FOCUS_SCHED_START = "focus_schedule_start_hour"
+    private const val KEY_FOCUS_SCHED_END = "focus_schedule_end_hour"
+    private const val KEY_FOCUS_SCHED_EXTRA_SEC = "focus_schedule_extra_wait_sec"
+    private const val KEY_CLIPBOARD_PRIVACY_GUARD = "clipboard_privacy_guard"
+    private const val KEY_AUTO_PROVIDER_FAILOVER = "auto_provider_failover"
+    private const val KEY_COMMUTE_VOICE_TYPE = "commute_voice_type"
+    private const val KEY_COMMUTE_DEPTH = "commute_brief_depth"
+    private const val KEY_MIC_INPUT_SOURCE = "mic_input_source"
+    private const val KEY_HANDS_FREE_OFFLINE = "hands_free_offline_speech"
+    private const val KEY_COMMUTE_RATE = "commute_speech_rate"
+    private const val KEY_THEME_MODE = "app_theme_mode"
     private const val KEY_TERMS_VERSION = "accepted_terms_version"
   }
 }

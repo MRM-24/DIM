@@ -3,6 +3,7 @@ package com.dim.android.gemini
 import com.dim.android.audio.AudioDsp
 import com.dim.android.data.DictationProvider
 import com.dim.android.data.DictationSettings
+import com.dim.android.data.LanguagePreset
 import com.dim.android.data.TranscriptionMode
 import com.dim.android.security.SecurityGuards
 import kotlinx.coroutines.Dispatchers
@@ -70,8 +71,15 @@ class WhisperRestClient(private val http: OkHttpClient) {
               settings.languagePreset.whisperIsoCode?.let { addFormDataPart("language", it) }
             }
             val vocab = settings.customVocabulary.map { it.trim() }.filter { it.isNotEmpty() }.take(200)
+            val promptParts = mutableListOf<String>()
+            if (settings.languagePreset == LanguagePreset.BANGLISH) {
+              promptParts.add("Transcribe Bengali and English speech in natural Romanized Banglish using Latin letters only (e.g., ami kal dhaka jabo, tumi ki free acho?).")
+            }
             if (vocab.isNotEmpty()) {
-              addFormDataPart("prompt", "Vocabulary: ${vocab.joinToString(", ")}.")
+              promptParts.add("Vocabulary: ${vocab.joinToString(", ")}.")
+            }
+            if (promptParts.isNotEmpty()) {
+              addFormDataPart("prompt", promptParts.joinToString(" "))
             }
             addFormDataPart(
               "file",

@@ -13,6 +13,7 @@ import com.dim.android.audio.MicStreamRecorder
 import com.dim.android.data.ContextToneMode
 import com.dim.android.data.DictationProvider
 import com.dim.android.data.DictationSettings
+import com.dim.android.data.LanguagePreset
 import com.dim.android.data.HistoryRepository
 import com.dim.android.data.RetentionPruner
 import com.dim.android.data.SettingsStore
@@ -94,6 +95,10 @@ class DictationCoordinator(
     return toneFormatter.generateSarcasticPrompts(settingsStore.settings.value, count)
   }
 
+  suspend fun generateMeetingMinutes(transcriptText: String, title: String): String {
+    return toneFormatter.generateMeetingMinutes(transcriptText, title, settingsStore.settings.value).trim()
+  }
+
   fun start(
     reviewBeforeDeliver: Boolean = false,
     skipHistory: Boolean = false,
@@ -165,6 +170,8 @@ class DictationCoordinator(
         micBoost = settings.micBoost,
         targetRms = settings.targetRms,
         maxGain = settings.maxGain,
+        context = context,
+        micInputSource = settings.micInputSource,
       )
     recorder = mic
 
@@ -276,24 +283,45 @@ class DictationCoordinator(
             session?.cancel()
             diarizationClient.transcribeAndDiarizeDictationPcm(rawSamples, settings, 16000)
           } else {
-            when (settings.provider) {
-              DictationProvider.GEMINI -> {
-                var liveOut = ""
-                var usedLive = false
-                if (session != null) {
-                  try {
-                    liveOut = session.finish(10_000L)
-                    usedLive = true
-                  } catch (_: GeminiLiveException) {
-                    if (!settings.batchFallbackEnabled) {
-                      throw GeminiLiveException("Live transcription failed")
+            try {
+              when (settings.provider) {
+                DictationProvider.GEMINI -> {
+                  var liveOut = ""
+                  var usedLive = false
+                  if (session != null) {
+                    try {
+                      liveOut = session.finish(10_000L)
+                      usedLive = true
+                    } catch (_: GeminiLiveException) {
+                      if (!settings.batchFallbackEnabled) {
+                        throw GeminiLiveException("Live transcription failed")
+                      }
                     }
                   }
+                  if (usedLive) liveOut else liveClient.transcribeBatch(rawSamples, settings, 16000)
                 }
-                if (usedLive) liveOut else liveClient.transcribeBatch(rawSamples, settings, 16000)
+                DictationProvider.GROQ, DictationProvider.OPENAI -> {
+                  whisperClient.transcribe(rawSamples, settings, 16000)
+                }
               }
-              DictationProvider.GROQ, DictationProvider.OPENAI -> {
-                whisperClient.transcribe(rawSamples, settings, 16000)
+            } catch (primaryErr: Throwable) {
+              val backupProvider =
+                if (settings.autoProviderFailover) {
+                  settings.configuredProviders().firstOrNull { it != settings.provider }
+                } else {
+                  null
+                }
+              if (backupProvider == null) {
+                throw primaryErr
+              }
+              _state.value =
+                _state.value.copy(
+                  statusMessage = "${settings.provider.shortLabel} busy — failing over to ${backupProvider.shortLabel}...",
+                )
+              val backupSettings = settings.copy(provider = backupProvider)
+              when (backupProvider) {
+                DictationProvider.GEMINI -> liveClient.transcribeBatch(rawSamples, backupSettings, 16000)
+                DictationProvider.GROQ, DictationProvider.OPENAI -> whisperClient.transcribe(rawSamples, backupSettings, 16000)
               }
             }
           }
@@ -329,9 +357,19 @@ class DictationCoordinator(
             originalRaw = cleanBaseText
             formattedText = aiResult
           }
-        } else if (formattedText.isNotBlank() && settings.toneMode != ContextToneMode.CLEAN) {
+        } else if (
+          formattedText.isNotBlank() &&
+          (settings.toneMode != ContextToneMode.CLEAN || settings.languagePreset == LanguagePreset.BANGLISH)
+        ) {
+          val label =
+            if (settings.languagePreset == LanguagePreset.BANGLISH) "Banglish"
+            else settings.toneMode.shortLabel
           _state.value =
-            _state.value.copy(statusMessage = "Formatting (${settings.toneMode.shortLabel})...")
+            _state.value.copy(
+              statusMessage =
+                if (settings.languagePreset == LanguagePreset.BANGLISH) "Converting to Banglish..."
+                else "Formatting ($label)...",
+            )
           val formatted =
             runCatching {
               toneFormatter.formatText(formattedText, settings.toneMode, settings)

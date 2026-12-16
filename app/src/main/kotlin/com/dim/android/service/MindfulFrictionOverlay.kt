@@ -488,7 +488,7 @@ class MindfulFrictionOverlay(
   }
 
   private fun updateProceedUnlockedState() {
-    countdownLabel.text = "Pause complete — choose intentionally"
+    countdownLabel.text = "Pause complete. Choose intentionally."
     countdownLabel.setTextColor("#34D399".toColorInt())
     proceedButton.isEnabled = true
     proceedButton.text = "Proceed for ${currentCooldownMinutes}m"
@@ -497,8 +497,8 @@ class MindfulFrictionOverlay(
       GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = dp(16).toFloat()
-        setColor("#2434D399".toColorInt())
-        setStroke(dp(1), "#6634D399".toColorInt())
+        setColor(android.graphics.Color.argb(36, 52, 211, 153))
+        setStroke(dp(1), android.graphics.Color.argb(102, 52, 211, 153))
       }
   }
 
