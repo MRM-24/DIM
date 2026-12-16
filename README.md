@@ -2,10 +2,10 @@
   <img src="app/src/main/res/drawable-nodpi/brand_logo.png" width="96" alt="DIM Logo" />
   <h1>DIM</h1>
   <p>
-    <strong>Version 2.0</strong> (<code>com.dim.android</code>, <code>versionCode = 2</code>) ·
-    Open-Source Android <strong>AI Voice Dictation</strong>, <strong>Diarized Room Studio</strong>,
-    <strong>Local No-Root Net Guard Firewall</strong>, and
-    <strong>Mindful App Friction &amp; Daily Time Limits</strong> by <strong>MRM-24</strong>
+    <strong>Version 3.0</strong> (<code>com.dim.android</code>, <code>versionCode = 3</code>) ·
+    Open-Source Android <strong>AI Voice Dictation</strong>, <strong>Notes &amp; Diarized Room Studio</strong>,
+    <strong>Local No-Root Net Guard Firewall</strong>, <strong>Mindful App Friction</strong>,
+    <strong>Market &amp; Expense Watch</strong>, <strong>Daily News &amp; Freebies</strong>, and <strong>Repo Radar</strong> by <strong>MRM-24</strong>
   </p>
   <p>
     <strong>Android 8.0+ (API 26–36)</strong> ·
@@ -18,74 +18,47 @@
   </p>
 </div>
 
-**DIM** is an open-source, privacy-first Android suite built with Kotlin, Jetpack Compose, and Material 3 (`minSdk 26`, `compileSdk 36`, `targetSdk 36`) inside a **6-tab obsidian-gold Glassmorphism UI** — delivering Bring-Your-Own-Key (BYOK) AI voice dictation, Voice Keyboard, Floating Mic Bubble, Voice Triggers, an inbuilt `.m4a` Room Recorder with multi-speaker diarization and time-synced playback, a local no-root per-app VPN firewall, and selective Mindful App Friction with Daily App Time Limits and local Digital Wellbeing & Resist Streaks.
+**DIM** is an open-source, privacy-first Android suite built with Kotlin, Jetpack Compose, and Material 3 (`minSdk 26`, `compileSdk 36`, `targetSdk 36`) supporting **AMOLED Dark**, **Light**, and **Classic Glass** themes — bringing together Bring-Your-Own-Key (BYOK) AI voice dictation, Banglish normalization, Voice Keyboard, Floating Mic Bubble, Voice Triggers, Quick Notes, an inbuilt `.m4a` Room Recorder with multi-speaker diarization and time-synced playback, a local no-root per-app VPN firewall, Mindful App Friction with Daily App Time Limits and Resist Streaks, Dhaka Market & Expense tracking, Daily News & Freebies, and GitHub Repo Radar.
 
 ---
 
-## Screenshots
+## App Navigation Overview
 
-<table>
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/01-dictate-home.png" width="240" alt="DIM Dictate Home Screen" /><br />
-      <strong>Dictate</strong><br />
-      <sub>BYOK Quick Mic Test, Diarize toggle, Setup chips &amp; Encrypted History</sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/02-room-recorder.png" width="240" alt="DIM Room Recorder Studio" /><br />
-      <strong>Record / Studio</strong><br />
-      <sub>Live <code>.m4a</code> Room Recorder with waveform, Pause/Resume &amp; Moment Bookmarks</sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/03-synced-lyrics-player.png" width="240" alt="DIM Synced Lyrics Player" /><br />
-      <strong>Synced Lyrics Player</strong><br />
-      <sub>Multi-speaker diarized cues with <code>-10s</code>/<code>+10s</code> scrub, Speaker Rename &amp; <code>.txt</code>/<code>.srt</code>/<code>.md</code> export</sub>
-    </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/04-net-guard-firewall.png" width="240" alt="DIM Guard Net Firewall" /><br />
-      <strong>Guard · Net Firewall</strong><br />
-      <sub>Per-app Wi-Fi / Mobile Data rules &amp; Timed Auto-Unlock countdowns</sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/05-app-friction-wellbeing.png" width="240" alt="DIM Guard App Friction and Digital Wellbeing" /><br />
-      <strong>Guard · App Friction &amp; Wellbeing</strong><br />
-      <sub>Weekly/Monthly Resist Streaks, Focus Rate, Time Reclaimed &amp; Daily App Time Limits</sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/06-voice-triggers.png" width="240" alt="DIM Library Voice Triggers and Directives" /><br />
-      <strong>Library · Voice Triggers</strong><br />
-      <sub>Offline Text Snippets &amp; Custom AI Prompt Directives</sub>
-    </td>
-  </tr>
-</table>
+DIM is organized into 5 bottom navigation tabs plus a dedicated Settings view, Home Screen Widget, and Quick Settings Tiles:
+
+1. **Voice** (`VoiceHubTab`) — Unified top segmented bar with four workspaces:
+   - **Dictate**: BYOK Quick Mic Test, Diarize toggle, Context & Tone modes, setup readiness chips, Banglish override learning, and AES-256-GCM encrypted dictation history.
+   - **Notes**: On-device structured notes with color tags, categories, and 1-tap export from dictation, diarized meeting minutes, News, or Radar.
+   - **Record**: Background-safe `.m4a` Room Recorder with live waveform bars, Pause/Resume, Bookmark Moment pins, BYOK diarization, time-synced `-10s` / `+10s` lyrics player, speaker aliases, and `.txt` / `.srt` / `.md` export.
+   - **Library**: Custom Vocabulary dictionary (up to 1,000 terms) and Voice Triggers (offline Text Snippets + custom AI Prompt Directives).
+2. **Guard** (`GuardHubTab`) — Segmented network and digital-wellbeing shield:
+   - **Net Firewall**: Local no-root `VpnService` per-app Wi-Fi / Mobile Data blocklist with Timed Auto-Unlock countdowns (`AlarmManager.setAndAllowWhileIdle`).
+   - **App Friction & Wellbeing**: Selective mindful launch friction overlay, per-app and bulk Daily App Time Limits, Focus Schedules, offline + optional BYOK prompt deck, and local Weekly/Monthly Resist Streaks.
+3. **Market** (`MarketWatchTab`) — 70-item Dhaka retail price catalog with offline cache, live TCB `.xlsx` price sync, shopping budget dock, Market tools, and Voice Expense Ledger.
+4. **News** (`NewsHubTab`) — Curated daily news feed with deduplication and offline-cached reading, plus a **Freebies** sub-tab and 1-tap Save to Notes.
+5. **Radar** (`RepoRadarTab`) — Curated open-source GitHub repository discovery with 1-tap Save to Notes.
+6. **Settings & System Surfaces** — `SettingsTab` (top-bar toggle) for **AMOLED Dark / Light / Classic Glass** themes, BYOK keys (Gemini, Groq, OpenAI), audio input routing, Commute Brief settings, Voice Keyboard, Floating Mic Bubble filtering, JSON backup/restore, and Help/Legal dialogs — alongside **Home Screen Widget** (`DimQuickWidgetProvider`) and Quick Settings tiles (**DIM Guard**, **Voice Note**, **Hands-Free**).
 
 ---
 
 ## Highlights & Features (v3.0)
 
-### Seamless In-Place Upgrade (`v1.0` → `v3.0`)
-- **Same Package ID & Signing Key:** `DIM v3.0` keeps `applicationId = "com.dim.android"` and increments `versionCode = 2` (`versionName = "2.0"`), so installing `DIM V2.0.apk` updates cleanly in place over `DIM V1.0.apk` without uninstalling.
-- **All Local Data Preserved:** Encrypted BYOK API keys, dictation history, custom vocabulary, Voice Triggers, Net Firewall rules, Studio recordings/metadata, and Digital Wellbeing & Resist Streak history migrate seamlessly (`CURRENT_TERMS_VERSION = 4` prompts quick review of updated terms).
+### Seamless In-Place Upgrade (`v1.0` / `v2.0` → `v3.0`)
+- **Same Package ID:** `DIM v3.0` keeps `applicationId = "com.dim.android"` and increments `versionCode = 3` (`versionName = "3.0"`). When signed with the same release keystore, updating over `v1.0` / `v2.0` preserves local settings, encrypted keys, history, rules, notes, and streaks in place (`CURRENT_TERMS_VERSION = 4` prompts review when upgrading from older terms versions).
 
-### 6-Tab Glassmorphism Architecture
-Navigate seamlessly across `FloatingGlassNavigationBar` under a unified `BrandedTopBar` showing live **Guard** (`Guard` / `Guard · N`) and **Dictation** (`Gemini` / `Groq` / `OpenAI`) status pills:
+### Themes & Core Workspaces
+Choose between **AMOLED Dark** (pitch-black `#010102` + burnished gold `#F2B94B`), **Light**, and **Classic Glass** (`#090A0F` + `#F7B731`) under a unified `BrandedTopBar` showing live **Guard** (`Guard` / `Guard · N`) and **Dictation** (`Gemini` / `Groq` / `OpenAI`) status pills:
 
-1. **Dictate (`HomeTab`)**
+1. **Voice (`VoiceHubTab`: Dictate, Notes, Record, Library)**
    - **Quick Setup & Diagnostics:** One-tap readiness checklist for API Key, Microphone, Text-Box Detector (Accessibility), Unrestricted Battery, optional Overlay Fallback, and Voice Keyboard (with an Android 13+ Restricted Settings helper).
-   - **Quick Mic Test & Live Captions:** Test microphone input with Quiet-Mic AGC boost, live audio level meter, streaming captions, Mute/Cancel controls, and instant copy.
+   - **Quick Mic Test & Live Captions:** Test microphone input with Quiet-Mic AGC boost, live audio level meter, streaming captions, audio input routing / Commute voice options, Mute/Cancel controls, and instant copy.
    - **Speaker Diarization Mode (`Diarize`):** Optional multi-speaker turn formatting (`Speaker 1: ...`, `Speaker 2: ...`) right from dictation via Gemini, Groq, or OpenAI.
-   - **Context & Tone Modes + Voice Trigger Pipeline + 1-Tap Reformat & Undo:** Switch between **Clean**, **Formal Email**, **Bullet Summary**, **Casual Chat**, and **Academic** on the Dictate tab, Voice Keyboard, or Settings. Applies offline Text Snippets and custom AI Prompt Triggers automatically, preserves `snake_case`, `camelCase`, CLI flags, and custom vocabulary, and lets you reformat or **Undo** any saved history card anytime.
-   - **Searchable Encrypted History:** Local SQLite history (`dictation_history.db`) encrypted via Android Keystore AES-256-GCM with configurable retention (`Don't Save`, `24 Hours`, `7 Days`, `Keep Forever`).
+   - **Context & Tone Modes + Banglish + Voice Trigger Pipeline + 1-Tap Reformat & Undo:** Switch between **Clean**, **Formal Email**, **Bullet Summary**, **Casual Chat**, and **Academic** on the Dictate tab, Voice Keyboard, or Settings. Applies offline Text Snippets, Banglish normalization overrides, and custom AI Prompt Triggers automatically, preserves `snake_case`, `camelCase`, CLI flags, and custom vocabulary, and lets you reformat or **Undo** any saved history card anytime.
+   - **Searchable Encrypted History & Notes:** Local SQLite history (`dictation_history.db`) encrypted via Android Keystore AES-256-GCM with configurable retention (`Don't Save`, `24 Hours`, `7 Days`, `Keep Forever`), plus tagged local `NotesTab` notes.
+   - **Room Recorder & Diarized Studio (`StudioTab`):** Background-safe `.m4a` foreground recorder (`RoomRecorderService`, `MPEG_4` / `AAC`, 44.1 kHz, 96 kbps) with live waveform bars, `MM:SS` timer, Start / Pause / Resume, **Bookmark Moment** pins, BYOK diarization & summary + Meeting Minutes export to Notes, Time-Synced Lyrics / Subtitle Player (`-10s` / `+10s` jumps, `1x`–`2x` speed, Speaker Rename), and `.txt` / `.srt` / `.md` export.
+   - **Library (`LibraryTab`):** Store up to **1,000 Custom Vocabulary** terms and create, edit, toggle, or AI-draft **Voice Triggers** (`PHRASE`, `EXACT`, `PREFIX`; offline `SNIPPET` or custom `AI_INSTRUCTION`).
 
-2. **Record (`StudioTab` — Inbuilt Room Recorder & Diarized Studio)**
-   - **Background-Safe Room Recorder (`RoomRecorderService`):** Captures `.m4a` audio (`MPEG_4` / `AAC`, 44.1 kHz, 96 kbps) as a foreground microphone service with live animated waveform bars, `MM:SS` timer, Start / Pause / Resume, **Bookmark Moment** pins, and Stop & Save.
-   - **BYOK Multi-Speaker Diarization & Summary (`DiarizationClient`):** Transcribe and diarize saved room recordings into timestamped speaker turns + an AI summary using **Google Gemini** (`gemini-3.5-flash` with automatic Gemini Files API upload + immediate `DELETE` cleanup for recordings > 4 MB), **Groq** (`verbose_json` + `openai/gpt-oss-20b`), or **OpenAI** (`whisper-1` + `gpt-4o-mini`).
-   - **Time-Synced Lyrics / Subtitle Player (`RoomAudioPlayer`):** Scrubber slider, **`-10s`** / **`+10s`** jumps, `1x` / `1.25x` / `1.5x` / `2x` playback speed, Auto-Scroll Sync, tap any transcript line to jump straight to that moment, and **Speaker Rename** aliases (`Speaker 1` → e.g. `Alex`).
-   - **Transcript Export:** Copy formatted text, **Share** via system share sheet (`FileProvider` scoped to temporary cache `exports/`), or **Save As** `.txt`, `.srt` subtitles, or `.md`.
-
-3. **Guard (`GuardHubTab` — Segmented Net Firewall + App Friction, Daily Timers & Digital Wellbeing)**
+2. **Guard (`GuardHubTab` — Segmented Net Firewall + App Friction, Daily Timers & Digital Wellbeing)**
    - **Net Firewall (`GuardTab` — Local-Only `VpnService` Blocklist):**
      - Uses `VpnService.Builder.addAllowedApplication` **strictly for blocked apps**, routing them into an on-device TUN packet sink with zero remote servers, zero packet forwarding, and zero traffic logging. Allowed apps bypass the VPN completely with zero speed loss or extra battery drain.
      - Independent per-app **Wi-Fi** and **Mobile Data** toggles with real-time `ConnectivityManager.NetworkCallback` switching, mandatory `com.dim.android` self-bypass (never blocks BYOK AI calls even when 0 apps are blocked), Quick Settings tile (**DIM Guard**), boot auto-start, battery & OEM App Launch shortcuts, search, `All` / `Blocked` / `User` / `System Apps` filters, **Allow All Apps**, and **Reset Rules**.
@@ -93,21 +66,21 @@ Navigate seamlessly across `FloatingGlassNavigationBar` under a unified `Branded
    - **App Friction, Daily Time Limits & Digital Wellbeing (`MindfulFrictionTab`):**
      - **Daily App Time Limits (`DailyAppUsageTracker`):** Set per-app or bulk daily allowances (`Always 0m`, `15m`, `30m`, `45m`, `1h`, `1.5h`, `2h`, or custom `1–720m/day`) before mindful friction prompts appear, including live usage progress bars per app and a mid-session timer check when an active session hits its daily allowance.
      - **Dual Local Timing:** Works out of the box using DIM's local Accessibility foreground session timer (`dim_daily_app_usage`, paused immediately on `ACTION_SCREEN_OFF` and reset daily at midnight), plus optional **Usage Access (`PACKAGE_USAGE_STATS`)** if you choose to grant it for exact system-wide daily app usage parity (queried strictly on-device **only** for friction-selected apps, with zero off-device transmission).
-     - **Digital Wellbeing & Resist Streaks (`DigitalWellbeingStreakCard`):** Tracks local attempts, resisted opens, focus rate, current & best resist streak, estimated minutes reclaimed, and per-app breakdown in `dim_friction_wellbeing` `SharedPreferences`—with automatic **Weekly** (Monday) or **Monthly** (1st of month) resets, manual reset, and an optional **Open Phone Wellbeing** shortcut when available on the device.
+     - **Digital Wellbeing & Resist Streaks (`DigitalWellbeingStreakCard`):** Tracks local attempts, resisted opens, focus rate, current & best resist streak, estimated minutes reclaimed, and per-app breakdown in `dim_friction_wellbeing` `SharedPreferences`—with automatic **Weekly** (Monday) or **Monthly** (1st of month) resets, manual reset, Focus Schedules, and an optional **Open Phone Wellbeing** shortcut when available on the device.
      - **Selective Mindful Launch Overlay:** Intercepts only apps you toggle ON using `DictationAccessibilityService` checking foreground `packageName` locally (**never reads screen text or keystrokes; zero background network workers**). Displays `MindfulFrictionOverlay` with your live streak encouragement, daily timer status when reached, animated wait countdown (`3s`–`15s`), **Stay Focused (Go Home)**, and temporary timed passes (`2m`–`30m`).
      - **Prompt Deck:** Ships with **30+ built-in offline sarcastic reflection prompts** plus custom prompt editing and a strictly manual, user-tapped **"Refresh Sarcastic Deck (BYOK)"** button.
 
-4. **Library (`LibraryTab` — Segmented Dictionary + Voice Triggers)**
-   - **Dictionary (`DictionaryTab`):** Store up to **1,000 Custom Vocabulary** terms (plus quick suggestions) for names, technical jargon, and multilingual/Banglish accuracy.
-   - **Triggers:** Create, edit, toggle, and delete **Voice Triggers** (`PHRASE`, `EXACT`, `PREFIX`) supporting both offline **Text Snippets** (`SNIPPET`) and **Custom AI Prompt Triggers** (`AI_INSTRUCTION`, including an optional **AI Draft Instruction** helper).
-
-5. **Market (`MarketWatchTab` — Dhaka Retail Price Tracker & Shopping Budget)**
-   - **70-Item English Dhaka Catalog with Custom Cartoon Produce Art:** Browse vegetables, fish, meat, rice, cooking oil, lentils, eggs, and spices with 72 custom transparent WebP illustrations and subtle Romanized local hints (e.g., *Alu*, *Lomba Begun*, *Lal Shak*) for instant recognition in English.
+3. **Market (`MarketWatchTab` — Dhaka Retail Price Tracker, Shopping Budget & Voice Expense Ledger)**
+   - **70-Item English Dhaka Catalog:** Browse vegetables, fish, meat, rice, cooking oil, lentils, eggs, and spices with custom produce icons and subtle Romanized local hints (e.g., *Alu*, *Lomba Begun*, *Lal Shak*).
    - **Live TCB Sync & Offline Cache:** Works offline out of the box and caches synced prices + shopping lists in Jetpack DataStore (`dim_market_watch`). Tap **Sync Live** to fetch and natively parse public Trading Corporation of Bangladesh (`tcb.gov.bd`) `.xlsx` reports with automatic Bangla-to-English translation.
-   - **Shopping List & Market Tools:** Interactive shopping budget with custom weight/quantity controls, floating live total dock, **Best Value Today** highlights, **500g Portion Guide**, **Fair Price Checker**, **Market Price Quiz**, and **6-Season Produce Calendar**.
+   - **Shopping List, Expense Ledger & Market Tools:** Interactive shopping budget with custom weight/quantity controls, floating live total dock, **Voice Expense Ledger** (`ExpenseLedgerPanel`), **Best Value Today** highlights, **500g Portion Guide**, **Fair Price Checker**, **Market Price Quiz**, and **6-Season Produce Calendar**.
 
-6. **Settings (`SettingsTab`)**
-   - Multi-provider BYOK API keys & models (**Google Gemini**, **Groq**, **OpenAI**), default **Speaker Diarization**, Transcription & Tone defaults, Language presets (`Auto-Detect (85+)`, `English + Bangla`, `Bangla (bn-BD)`, `English (en-US)`), Quiet-Mic AGC Boost, Silence Auto-Stop, **DIM Voice Keyboard**, **Floating Mic Bubble** (size `38–72 dp`, opacity `30%–100%`, trigger mode, Per-App Overlay Filter with 1-tap **Exclude All Detected Games**), Retention Policy, Net Firewall & App Friction quick controls (plus optional Usage Access status), Security Hardening summary, built-in **API Key Guides**, searchable **FAQ**, and **Terms / Privacy / License** viewer.
+4. **News & Radar (`NewsHubTab` + `RepoRadarTab`)**
+   - **News & Freebies (`NewsHubTab`):** Fetch and deduplicate curated daily stories (`NewsFeedFetcher`, `NewsDeduplicator`), browse **Freebies**, and save stories directly into **Notes**.
+   - **Repo Radar (`RepoRadarTab`):** Discover curated open-source repositories (`RadarFetcher`) and save favorites directly into **Notes**.
+
+5. **Settings (`SettingsTab`)**
+   - Appearance (**AMOLED Dark**, **Light**, **Classic Glass**), multi-provider BYOK API keys & models (**Google Gemini**, **Groq**, **OpenAI**), Audio Input Routing & Hands-Free / Commute settings, default **Speaker Diarization**, Transcription & Tone defaults, Language presets (`Auto-Detect (85+)`, `English + Bangla`, `Bangla (bn-BD)`, `English (en-US)`), Quiet-Mic AGC Boost, Clipboard Privacy Guard, **DIM Voice Keyboard**, **Floating Mic Bubble** (size `38–72 dp`, opacity `30%–100%`, trigger mode, Per-App Overlay Filter), Retention Policy, JSON Backup & Restore, Net Firewall & App Friction quick controls, Security Hardening summary, built-in **API Key Guides**, searchable **FAQ**, and **Terms / Privacy / License** viewer.
 
 ---
 
@@ -164,7 +137,7 @@ Release builds enable R8 code shrinking (`isMinifyEnabled = true`), resource shr
    ```bash
    keytool -genkeypair -v -keystore ../dim-release.jks -alias dim_release -keyalg RSA -keysize 4096 -validity 10000
    ```
-2. Create `keystore.properties` in the repository root (`D:\AI\WEB\DIM\keystore.properties` — **gitignored; never commit this file or `*.jks` files**):
+2. Create `keystore.properties` in the repository root (`<repo-root>/keystore.properties` — **gitignored; never commit this file or `*.jks` files**):
    ```properties
    storeFile=../dim-release.jks
    storePassword=your_keystore_password
